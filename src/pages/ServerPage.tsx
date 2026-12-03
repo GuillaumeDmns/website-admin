@@ -2,20 +2,19 @@ import { useState } from "react";
 
 import { post } from "../api/client";
 import type { ActionResult, Availability, LogEntry, Logs, Sites, SystemInfo, TaskState } from "../api/types";
-import { BarChart, LineChart } from "../components/charts";
+import { BarChart } from "../components/charts";
 import { Period } from "../components/Period";
 import { Button, Grid, Kpi, Load, Meter, Note, PageTitle, Section, StatusBadge, Table } from "../components/ui";
 import { useApi, usePeriod, useRefresh } from "../data";
 import { bytes, dateTime, duration, number, parisDate, relative, shortDay, time, twoDecimals, uptime } from "../format";
 import {
   availabilityOf,
-  availabilityPerDay,
   availabilityTone,
   certificateTone,
+  failuresPerDay,
   dayRange,
   GTFS_MIN_FREE_DISK,
   logsPerHour,
-  parisDayOf,
   siteName,
   siteTone,
   TASKS,
@@ -100,9 +99,7 @@ function SitesSection({ days, setDays }: { days: number; setDays: (days: number)
   const sites = useApi<Sites>("/api/admin/stats/sites");
   const availability = useApi<Availability>(`/api/admin/stats/availability?days=${Math.min(days, 90)}`);
   const hours = availability.data?.hours ?? [];
-  // From the first day checked: a day without any check after it is a day the server was down
-  const first = hours.reduce<string | null>((min, hour) => (min === null || hour.hour < min ? hour.hour : min), null);
-  const range = dayRange(Math.min(days, 90)).filter((day) => first !== null && day >= parisDayOf(first));
+  const range = dayRange(Math.min(days, 90));
   return (
     <Section title="Sites" id="sites" aside={<Period days={days} onChange={setDays} options={[7, 30, 90]} />}>
       <Load resource={sites} label="les sites">
@@ -159,15 +156,15 @@ function SitesSection({ days, setDays }: { days: number; setDays: (days: number)
                   })}
                 </tbody>
               </Table>
-              {range.length > 1 && (
-                <LineChart
-                  title="Disponibilité par jour"
+              {hours.length > 0 && (
+                <BarChart
+                  title="Minutes sans réponse par jour"
                   labels={range.map(shortDay)}
-                  format={(value) => uptime(value)}
                   series={data.sites.map((site) => ({
                     label: siteName(site.url),
-                    values: availabilityPerDay(hours, `site:${site.url}`, range).map((ratio) => ratio ?? 0),
+                    values: failuresPerDay(hours, `site:${site.url}`, range),
                   }))}
+                  height={120}
                 />
               )}
             </>

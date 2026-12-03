@@ -4,7 +4,7 @@ import {
   actionLabel,
   appErrors,
   availabilityOf,
-  availabilityPerDay,
+  failuresPerDay,
   availabilityTone,
   logsOfTheDay,
   logsPerHour,
@@ -165,12 +165,8 @@ describe("availability", () => {
     });
   });
 
-  it("gives each Paris day its share, nothing for a day unchecked", () => {
-    expect(availabilityPerDay(hours, "site:https://guillaumedamiens.com/", ["2026-10-11", "2026-10-12", "2026-10-13"])).toEqual([
-      null,
-      1,
-      0.9,
-    ]);
+  it("counts the failed checks of each Paris day", () => {
+    expect(failuresPerDay(hours, "site:https://guillaumedamiens.com/", ["2026-10-11", "2026-10-12", "2026-10-13"])).toEqual([0, 0, 6]);
   });
 
   it("is ok from 99.9 %, never shown as 100 % with a failure", () => {

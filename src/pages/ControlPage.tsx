@@ -6,6 +6,7 @@ import { Button, Load, Note, PageTitle, Section, StatusBadge } from "../componen
 import { useApi } from "../data";
 import { ActionSections } from "./ActionSections";
 import { SecuritySections } from "./SecuritySections";
+import styles from "./pages.module.css";
 import { AppControl, Limits } from "./SettingsEditor";
 
 /** What an admin changes and runs: the apps' remote settings, limits, alerts on the phone, actions, and who gets in */
@@ -53,9 +54,11 @@ function Notifications() {
               <p>
                 <StatusBadge tone="ok">Envoyées par ntfy</StatusBadge>
               </p>
-              <Button onClick={() => void test()} disabled={busy}>
-                Envoyer une notification de test
-              </Button>
+              <div className={styles.actionButtons}>
+                <Button onClick={() => void test()} disabled={busy}>
+                  Envoyer une notification de test
+                </Button>
+              </div>
               {message && (
                 <p role="status">
                   <StatusBadge tone={message.ok ? "ok" : "bad"}>{message.text}</StatusBadge>

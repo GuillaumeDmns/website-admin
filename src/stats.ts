@@ -345,13 +345,11 @@ export function availabilityOf(hours: AvailabilityHour[], target: string, within
   };
 }
 
-/** Share of checks answered per Paris day of [days] (null for a day without check) */
-export function availabilityPerDay(hours: AvailabilityHour[], target: string, days: string[]): (number | null)[] {
-  return days.map((day) => {
-    const rows = hours.filter((hour) => hour.target === target && parisDayOf(hour.hour) === day);
-    const checks = sum(rows.map((row) => row.checks));
-    return checks > 0 ? (checks - sum(rows.map((row) => row.failures))) / checks : null;
-  });
+/** Checks failed per Paris day of [days]: minutes without an answer for a target checked every minute */
+export function failuresPerDay(hours: AvailabilityHour[], target: string, days: string[]): number[] {
+  return days.map((day) =>
+    sum(hours.filter((hour) => hour.target === target && parisDayOf(hour.hour) === day).map((hour) => hour.failures)),
+  );
 }
 
 /** 99.9 % and more: ok; from 99 %: warn; below: bad */

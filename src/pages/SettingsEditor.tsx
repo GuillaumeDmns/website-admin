@@ -84,6 +84,7 @@ function SettingForm({
   value,
   changed,
   children,
+  compact = false,
 }: {
   setting: Setting;
   title: string;
@@ -93,6 +94,8 @@ function SettingForm({
   /** The fields differ from the setting's value */
   changed: boolean;
   children: ReactNode;
+  /** On one row: for a single number */
+  compact?: boolean;
 }) {
   const { busy, message, save, reset } = useSetting(setting);
   const submit = (event: FormEvent) => {
@@ -100,16 +103,33 @@ function SettingForm({
     if (value !== undefined) void save(value);
   };
   return (
-    <form className={styles.setting} onSubmit={submit} aria-label={title}>
-      <div className={styles.settingHead}>
-        <h3>{title}</h3>
-        {setting.updatedAt ? (
-          <StatusBadge tone="warn">modifié {relative(setting.updatedAt)}</StatusBadge>
-        ) : (
-          <span className={styles.muted}>valeur de la configuration</span>
-        )}
-      </div>
-      {detail && <p className={styles.muted}>{detail}</p>}
+    <form className={styles.setting} data-compact={compact || undefined} onSubmit={submit} aria-label={title}>
+      {compact ? (
+        <div>
+          <h3>{title}</h3>
+          <p className={styles.muted}>
+            {detail}
+            {setting.updatedAt && (
+              <>
+                {" "}
+                <StatusBadge tone="warn">modifié {relative(setting.updatedAt)}</StatusBadge>
+              </>
+            )}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className={styles.settingHead}>
+            <h3>{title}</h3>
+            {setting.updatedAt ? (
+              <StatusBadge tone="warn">modifié {relative(setting.updatedAt)}</StatusBadge>
+            ) : (
+              <span className={styles.muted}>valeur de la configuration</span>
+            )}
+          </div>
+          {detail && <p className={styles.muted}>{detail}</p>}
+        </>
+      )}
       <div className={styles.settingFields}>{children}</div>
       <div className={styles.actionButtons}>
         <button type="submit" className={styles.submit} disabled={busy || !changed || value === undefined}>
@@ -258,10 +278,14 @@ function Limit({ setting, limit }: { setting: Setting; limit: (typeof LIMITS)[nu
       detail={`${limit.detail ? `${limit.detail[0].toUpperCase()}${limit.detail.slice(1)}. ` : ""}Configuration : ${toText(setting.defaultValue)}${limit.percent ? " %" : ""}.`}
       value={valid ? value : undefined}
       changed={valid && value !== setting.value}
+      compact
     >
       <label className={styles.field}>
-        <span>{limit.percent ? "Pourcentage (0 à 50)" : "Nombre"}</span>
-        <input value={draft} onChange={(event) => setDraft(event.target.value)} inputMode="decimal" size={8} />
+        <span className="sr-only">{limit.percent ? "Pourcentage (0 à 50)" : "Nombre"}</span>
+        <span className={styles.unit}>
+          <input value={draft} onChange={(event) => setDraft(event.target.value)} inputMode="decimal" size={7} />
+          {limit.percent && " %"}
+        </span>
       </label>
     </SettingForm>
   );

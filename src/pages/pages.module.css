@@ -256,3 +256,40 @@
   padding: 0;
   list-style: none;
 }
+
+/* A single number: title and detail, the field, then the buttons on one row (stacked on a phone) */
+.setting[data-compact] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.25rem 1.25rem;
+  align-items: center;
+  padding-bottom: 0.9rem;
+}
+
+.setting[data-compact] .settingFields,
+.setting[data-compact] .actionButtons {
+  margin: 0;
+}
+
+.setting[data-compact] > p[role="status"] {
+  grid-column: 1 / -1;
+}
+
+.setting[data-compact] h3 {
+  font-size: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .setting[data-compact] {
+    grid-template-columns: auto 1fr;
+  }
+
+  .setting[data-compact] > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.unit {
+  white-space: nowrap;
+  color: var(--ink);
+}
