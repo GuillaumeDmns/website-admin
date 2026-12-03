@@ -13,6 +13,7 @@ import {
   logsPerHour,
   newErrors,
   releasesOf,
+  responseTimesPerHour,
   SECURITY_EVENT_THRESHOLD,
   securityTone,
   settingValueText,
@@ -320,5 +321,22 @@ describe("app errors per version", () => {
     expect([...newErrors(errors)]).toEqual(["0.10.0:RangeError@b.dart:2"]);
     // A single version: nothing to compare with
     expect(newErrors([error("0.10.0", "RangeError")]).size).toBe(0);
+  });
+});
+
+describe("response times per hour", () => {
+  it("gives the mean and longest of each of the last 48 hours", () => {
+    const now = Date.parse("2026-12-04T10:30:00Z");
+    const hours = responseTimesPerHour(
+      [
+        { hour: "2026-12-04T09:00:00Z", target: "prim:NAVITIA", checks: 4, failures: 0, totalMillis: 1_000, maxMillis: 600 },
+        { hour: "2026-12-04T09:00:00Z", target: "prim:STOP_MONITORING", checks: 1, failures: 0, totalMillis: 90, maxMillis: 90 },
+      ],
+      "prim:NAVITIA",
+      now,
+    );
+    expect(hours).toHaveLength(48);
+    expect(hours.at(-2)).toEqual({ hour: "2026-12-04T09:00:00.000Z", average: 250, max: 600 });
+    expect(hours.at(-1)).toEqual({ hour: "2026-12-04T10:00:00.000Z", average: null, max: null });
   });
 });

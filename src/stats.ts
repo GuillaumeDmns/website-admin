@@ -536,6 +536,20 @@ export function logsPerHour(perHour: { hour: string; warnings: number; errors: n
   });
 }
 
+/** A target's response times over the last 48 hours: mean and longest per hour, null for an hour without call */
+export function responseTimesPerHour(hours: AvailabilityHour[], target: string, now = Date.now()) {
+  const current = Math.floor(now / 3_600_000) * 3_600_000;
+  return Array.from({ length: 48 }, (_, index) => {
+    const at = current - (47 - index) * 3_600_000;
+    const counted = hours.find((entry) => entry.target === target && Date.parse(entry.hour) === at);
+    return {
+      hour: new Date(at).toISOString(),
+      average: counted && counted.checks > 0 ? Math.round(counted.totalMillis / counted.checks) : null,
+      max: counted && counted.checks > 0 ? counted.maxMillis : null,
+    };
+  });
+}
+
 export const TIMING_BUCKETS: { bucket: string; label: string }[] = [
   { bucket: "le100", label: "≤ 0,1 s" },
   { bucket: "le250", label: "0,1 à 0,25 s" },

@@ -217,6 +217,9 @@ describe("App", () => {
     expect(await within(prim).findByText("Coupé", { exact: false })).toBeTruthy();
     // Navitia answered half of its calls in the last hour
     expect(await within(prim).findAllByText("50 %")).toHaveLength(2);
+    // Response times per hour, one API at a time
+    fireEvent.change(within(prim).getByLabelText("API"), { target: { value: "NAVITIA" } });
+    expect(within(prim).getByRole("img", { name: /^Temps de réponse de Calculateur/ })).toBeTruthy();
     // Navitia runs out before midnight at the last hour's pace
     const quotas = screen.getByRole("region", { name: "Quotas du jour" });
     expect(await within(quotas).findByText(/4\s000 par heure\), épuisé vers/)).toBeTruthy();
