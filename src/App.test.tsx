@@ -212,7 +212,9 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "PRIM & API" }));
     expect(await screen.findByRole("heading", { name: "Appels PRIM par jour" })).toBeTruthy();
-    expect(await screen.findByText("GET /api/v2/stops/{stopAreaId}/departures")).toBeTruthy();
+    expect((await screen.findAllByText("GET /api/v2/stops/{stopAreaId}/departures")).length).toBeGreaterThan(0);
+    const slow = screen.getByRole("region", { name: "Routes les plus lentes" });
+    expect(within(slow).getByText("GET /api/v2/stops/{stopAreaId}/departures")).toBeTruthy();
     const prim = screen.getByRole("region", { name: "Disponibilité de PRIM" });
     expect(await within(prim).findByText("Coupé", { exact: false })).toBeTruthy();
     // Navitia answered half of its calls in the last hour

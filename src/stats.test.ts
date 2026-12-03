@@ -30,6 +30,7 @@ import {
   parseRowCounts,
   siteName,
   siteTone,
+  slowestRoutes,
   usageTone,
   versionShares,
 } from "./stats";
@@ -338,5 +339,33 @@ describe("response times per hour", () => {
     expect(hours).toHaveLength(48);
     expect(hours.at(-2)).toEqual({ hour: "2026-12-04T09:00:00.000Z", average: 250, max: 600 });
     expect(hours.at(-1)).toEqual({ hour: "2026-12-04T10:00:00.000Z", average: null, max: null });
+  });
+});
+
+describe("slowest routes", () => {
+  const route = (endpoint: string, requests: number, totalMillis: number) => ({
+    endpoint,
+    requests,
+    clientErrors: 0,
+    serverErrors: 0,
+    rateLimited: 0,
+    totalMillis,
+    maxMillis: 900,
+  });
+
+  it("ranks by mean time against the period before", () => {
+    const routes = slowestRoutes(
+      [route("GET /a", 100, 30_000), route("GET /b", 50, 2_500), route("GET /rare", 3, 9_000)],
+      [route("GET /a", 200, 40_000), route("GET /b", 100, 5_000)],
+    );
+    // /a: 300 ms now, 100 ms before; /rare: too few requests
+    expect(routes.map(({ endpoint, averageMillis, previousMillis, slower }) => [endpoint, averageMillis, previousMillis, slower])).toEqual([
+      ["GET /a", 300, 100, true],
+      ["GET /b", 50, 50, false],
+    ]);
+  });
+
+  it("compares nothing without the period before", () => {
+    expect(slowestRoutes([route("GET /a", 100, 30_000)], null)[0].previousMillis).toBeNull();
   });
 });

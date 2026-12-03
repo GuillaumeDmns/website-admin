@@ -5,6 +5,7 @@ import type {
   AvailabilityHour,
   Caller,
   DayCount,
+  EndpointRequests,
   MetricCount,
   Feature,
   GtfsImport,
@@ -548,6 +549,46 @@ export function responseTimesPerHour(hours: AvailabilityHour[], target: string, 
       max: counted && counted.checks > 0 ? counted.maxMillis : null,
     };
   });
+}
+
+/** Requests a route needs over a period for its mean time to count */
+export const SLOW_MIN_REQUESTS = 20;
+
+export interface SlowRoute {
+  endpoint: string;
+  requests: number;
+  averageMillis: number;
+  maxMillis: number;
+  /** Over the period before, null with too few requests then */
+  previousMillis: number | null;
+  /** Half again as slow as before, and 50 ms more at least */
+  slower: boolean;
+}
+
+/**
+ * The slowest routes of a period by mean time, against the period before it ([both]: the two periods together, the backend
+ * giving totals)
+ */
+export function slowestRoutes(current: EndpointRequests[], both: EndpointRequests[] | null, top = 10): SlowRoute[] {
+  return current
+    .filter((endpoint) => endpoint.requests >= SLOW_MIN_REQUESTS)
+    .map((endpoint) => {
+      const averageMillis = Math.round(endpoint.totalMillis / endpoint.requests);
+      const together = both?.find((entry) => entry.endpoint === endpoint.endpoint);
+      const before = together ? together.requests - endpoint.requests : 0;
+      const previousMillis =
+        together && before >= SLOW_MIN_REQUESTS ? Math.round((together.totalMillis - endpoint.totalMillis) / before) : null;
+      return {
+        endpoint: endpoint.endpoint,
+        requests: endpoint.requests,
+        averageMillis,
+        maxMillis: endpoint.maxMillis,
+        previousMillis,
+        slower: previousMillis !== null && averageMillis >= previousMillis * 1.5 && averageMillis - previousMillis >= 50,
+      };
+    })
+    .sort((a, b) => b.averageMillis - a.averageMillis)
+    .slice(0, top);
 }
 
 export const TIMING_BUCKETS: { bucket: string; label: string }[] = [
