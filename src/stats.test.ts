@@ -1,9 +1,17 @@
-import type { QuotaDay, Security } from "./api/types";
+import type { AvailabilityHour, QuotaDay } from "./api/types";
+import { uptime } from "./format";
 import {
-  alerts,
+  actionLabel,
+  appErrors,
+  availabilityOf,
+  availabilityPerDay,
+  availabilityTone,
+  logsOfTheDay,
+  logsPerHour,
   SECURITY_EVENT_THRESHOLD,
-  securityAlerts,
   securityTone,
+  telemetryNames,
+  telemetryPerDay,
   callsPerApi,
   callsPerFeature,
   metricGroups,
@@ -18,8 +26,6 @@ import {
   usageTone,
 } from "./stats";
 import * as fixtures from "./test/fixtures";
-
-const NOW = Date.parse("2026-10-13T12:00:00Z");
 
 describe("stats", () => {
   it("lists the last days, oldest first", () => {
@@ -71,46 +77,6 @@ describe("stats", () => {
     expect(usageTone(0.95)).toBe("bad");
   });
 
-  it("says nothing when all is well", () => {
-    const status = fixtures.status();
-    status.prim = status.prim.filter((circuit) => circuit.state === "CLOSED");
-    status.quotas = status.quotas.filter((quota) => quota.api !== "ESTIMATED_TIMETABLE");
-    expect(alerts({ status, system: fixtures.system(), sites: fixtures.sites().sites, network: fixtures.network() }, NOW)).toEqual([]);
-  });
-
-  it("raises what needs a look, worst first", () => {
-    const status = { ...fixtures.status(), gtfsStale: true };
-    const site = {
-      url: "https://admin.guillaumedamiens.com/",
-      status: null,
-      millis: null,
-      certificateExpiry: null,
-      error: "ConnectException",
-    };
-    const expiring = {
-      url: "https://guillaumedamiens.com/",
-      status: 200,
-      millis: 50,
-      certificateExpiry: "2026-10-25T00:00:00Z",
-      error: null,
-    };
-    const system = { ...fixtures.system(), diskFree: 2 * 1024 ** 3 };
-    const network = { ...fixtures.network(), publishedVersion: "2026-10-13T06:00:00Z", importedVersion: "2026-10-12T06:00:00Z" };
-
-    const found = alerts({ status, system, sites: [site, expiring], network }, NOW);
-
-    expect(found.map((alert) => alert.tone)).toEqual(["bad", "bad", "bad", "bad", "warn", "warn", "warn"]);
-    expect(found.map((alert) => alert.text)).toEqual([
-      expect.stringContaining("Aucun import GTFS réussi"),
-      expect.stringContaining("Calculateur (Navitia) ne répond plus : 503"),
-      expect.stringContaining("Véhicules (estimated-timetable) : 96"),
-      "admin.guillaumedamiens.com ne répond pas (ConnectException)",
-      expect.stringContaining("Le certificat de guillaumedamiens.com expire dans 11 j"),
-      "Moins de 6 Go libres sur le disque : l'import GTFS sera refusé",
-      expect.stringContaining("n'est pas importée"),
-    ]);
-  });
-
   it("marks a site down, failing or with a certificate about to expire", () => {
     const site = fixtures.sites().sites[0];
     expect(siteTone(site)).toBe("ok");
@@ -151,42 +117,123 @@ describe("stats", () => {
   });
 });
 
-describe("security alerts", () => {
-  const security = (overrides: Partial<Security> = {}): Security => ({
-    since: "2026-10-12T08:00:00Z",
-    events: [],
-    access: { admins: 1, sessions: 3, accountsWithSession: 2, apiTokens: 1, apiTokensExpiringSoon: 0, apiTokensIdle: 0 },
-    adminEmails: 1,
-    actions: [],
-    ...overrides,
-  });
-
-  it("says nothing when all is quiet", () => {
-    expect(securityAlerts(security({ events: [{ kind: "ACCESS_DENIED", today: 3, sinceStart: 10 }] }))).toEqual([]);
-    expect(securityAlerts(undefined)).toEqual([]);
-  });
-
-  it("warns of a stolen session, an unexpected admin and many refusals", () => {
-    const found = securityAlerts(
-      security({
-        access: { admins: 2, sessions: 3, accountsWithSession: 2, apiTokens: 1, apiTokensExpiringSoon: 1, apiTokensIdle: 0 },
-        events: [
-          { kind: "REFRESH_TOKEN_REUSED", today: 1, sinceStart: 1 },
-          { kind: "JWT_REFUSED", today: SECURITY_EVENT_THRESHOLD, sinceStart: 40 },
-        ],
-      }),
-    );
-    expect(found.map((alert) => [alert.tone, alert.text])).toEqual([
-      ["bad", "2 comptes administrateurs pour 1 adresse prévue"],
-      ["bad", "Session réutilisée : 1 aujourd'hui"],
-      ["warn", "Jeton d'accès falsifié : 20 aujourd'hui"],
-      ["warn", "1 jeton d'API expire dans moins de 30 jours"],
-    ]);
-  });
-
+describe("security", () => {
   it("tones each kind by today's count", () => {
     expect(securityTone("REFRESH_TOKEN_REUSED", 0)).toBe("ok");
     expect(securityTone("AUTH_RATE_LIMITED", 1)).toBe("warn");
     expect(securityTone("REFRESH_TOKEN_REFUSED", SECURITY_EVENT_THRESHOLD - 1)).toBe("ok");
+  });
+});
+
+describe("availability", () => {
+  const hour = (
+    at: string,
+    target: string,
+    checks: number,
+    failures: number,
+    totalMillis = checks * 100,
+    maxMillis = 300,
+  ): AvailabilityHour => ({
+    hour: at,
+    target,
+    checks,
+    failures,
+    totalMillis,
+    maxMillis,
+  });
+  const hours = [
+    hour("2026-10-12T10:00:00Z", "site:https://guillaumedamiens.com/", 60, 0),
+    hour("2026-10-13T10:00:00Z", "site:https://guillaumedamiens.com/", 60, 6, 9_000, 2_000),
+    hour("2026-10-13T10:00:00Z", "prim:NAVITIA", 10, 10),
+  ];
+
+  it("adds up a target's hours, since a moment", () => {
+    expect(availabilityOf(hours, "site:https://guillaumedamiens.com/")).toEqual({
+      checks: 120,
+      failures: 6,
+      ratio: 0.95,
+      averageMillis: 125,
+      maxMillis: 2_000,
+    });
+    expect(availabilityOf(hours, "site:https://guillaumedamiens.com/", 86_400_000, Date.parse("2026-10-13T12:00:00Z")).ratio).toBe(0.9);
+    expect(availabilityOf(hours, "prim:STOP_MONITORING")).toEqual({
+      checks: 0,
+      failures: 0,
+      ratio: null,
+      averageMillis: null,
+      maxMillis: 0,
+    });
+  });
+
+  it("gives each Paris day its share, nothing for a day unchecked", () => {
+    expect(availabilityPerDay(hours, "site:https://guillaumedamiens.com/", ["2026-10-11", "2026-10-12", "2026-10-13"])).toEqual([
+      null,
+      1,
+      0.9,
+    ]);
+  });
+
+  it("is ok from 99.9 %, never shown as 100 % with a failure", () => {
+    expect(availabilityTone(0.9995)).toBe("ok");
+    expect(availabilityTone(0.995)).toBe("warn");
+    expect(availabilityTone(0.9)).toBe("bad");
+    expect(uptime(0.99996)).toBe("99,99 %");
+    expect(uptime(1)).toBe("100 %");
+  });
+});
+
+describe("telemetry", () => {
+  const metrics = [
+    { day: "2026-10-12", metric: "feature:journey", count: 4 },
+    { day: "2026-10-13", metric: "feature:journey", count: 6 },
+    { day: "2026-10-13", metric: "feature:map", count: 12 },
+    { day: "2026-10-12", metric: "error:0.6.0:SocketException@api_client.dart:120", count: 3 },
+    { day: "2026-10-13", metric: "error:0.6.0:SocketException@api_client.dart:120", count: 2 },
+    { day: "2026-10-13", metric: "error:0.5.0:StateError@map_screen.dart:88", count: 1 },
+    { day: "2026-10-13", metric: "timing:startup:le1000", count: 9 },
+  ];
+
+  it("lists the features, the most used first, and per day", () => {
+    expect(telemetryNames(metrics, "feature:")).toEqual([
+      { name: "map", count: 12 },
+      { name: "journey", count: 10 },
+    ]);
+    expect(telemetryPerDay(metrics, "feature:journey", ["2026-10-11", "2026-10-12", "2026-10-13"])).toEqual([0, 4, 6]);
+  });
+
+  it("reads the errors: version, type and place, the most frequent first", () => {
+    expect(appErrors(metrics)).toEqual([
+      { version: "0.6.0", kind: "SocketException", where: "api_client.dart:120", count: 5, lastDay: "2026-10-13" },
+      { version: "0.5.0", kind: "StateError", where: "map_screen.dart:88", count: 1, lastDay: "2026-10-13" },
+    ]);
+  });
+});
+
+describe("server logs", () => {
+  const now = Date.parse("2026-10-13T12:30:00Z");
+  const perHour = [
+    { hour: "2026-10-12T11:00:00Z", warnings: 5, errors: 5 },
+    { hour: "2026-10-12T12:00:00Z", warnings: 1, errors: 0 },
+    { hour: "2026-10-13T12:00:00Z", warnings: 0, errors: 2 },
+  ];
+
+  it("adds up the last 24 hours", () => {
+    expect(logsOfTheDay(perHour, now)).toEqual({ errors: 2, warnings: 1 });
+  });
+
+  it("gives every hour of the last 2 days", () => {
+    const hours = logsPerHour(perHour, now);
+    expect(hours).toHaveLength(48);
+    expect(hours[0]).toEqual({ hour: "2026-10-11T13:00:00.000Z", warnings: 0, errors: 0 });
+    expect(hours.at(-1)).toEqual({ hour: "2026-10-13T12:00:00.000Z", warnings: 0, errors: 2 });
+  });
+});
+
+describe("journal", () => {
+  it("names the actions, settings included", () => {
+    expect(actionLabel("logs-clear")).toBe("Effacer le journal du serveur");
+    expect(actionLabel("setting:apps.notice")).toBe("Réglage message des apps modifié");
+    expect(actionLabel("setting-reset:quota.guest-share")).toBe("Réglage part des invités dans les quotas PRIM rendu à la configuration");
+    expect(actionLabel("unknown")).toBe("unknown");
   });
 });

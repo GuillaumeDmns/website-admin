@@ -75,3 +75,8 @@ export function daysBetween(from: string, to: string): number {
 export function addDays(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
+
+/** A share of checks answered, never rounded up to 100 % while one failed: 0.99996 → "99,99 %" */
+export function uptime(ratio: number): string {
+  return `${preciseDecimal.format(Math.floor(ratio * 10_000) / 100)} %`;
+}

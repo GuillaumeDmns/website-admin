@@ -20,7 +20,14 @@ function standardBackend(): FakeBackend {
   backend.on("GET", "/api/admin/stats/system", { body: fixtures.system() });
   backend.on("GET", "/api/admin/stats/sites", { body: fixtures.sites() });
   backend.on("GET", "/api/admin/stats/network", { body: fixtures.network() });
-  backend.on("GET", "/api/v2/traffic", { body: fixtures.traffic() });
+  backend.on("GET", "/api/admin/traffic", { body: fixtures.adminTraffic() });
+  backend.on("GET", "/api/admin/alerts", { body: fixtures.alerts() });
+  backend.on("GET", "/api/admin/tasks", { body: fixtures.tasks() });
+  backend.on("GET", "/api/admin/logs", { body: fixtures.logs() });
+  backend.on("GET", "/api/admin/stats/availability", { body: fixtures.availability() });
+  backend.on("GET", "/api/admin/realtime", { body: fixtures.realtime() });
+  backend.on("GET", "/api/admin/settings", { body: fixtures.settings() });
+  backend.on("GET", "/api/admin/stats/telemetry", { body: fixtures.telemetry() });
   backend.on("GET", "/api/gtfs/imports", { body: fixtures.imports() });
   backend.on("GET", "/api/admin/stats/audience", { body: fixtures.audience() });
   backend.on("GET", "/api/admin/stats/usage", { body: fixtures.apiUsage() });
@@ -106,21 +113,42 @@ describe("App", () => {
     expect(localStorage.getItem("admin.refreshToken")).toBe("admin-refresh");
   });
 
-  it("gives the key figures and what needs a look", async () => {
+  it("gives the server's alerts and the key figures", async () => {
     standardBackend();
     localStorage.setItem("admin.refreshToken", "stored");
 
     renderApp();
 
     const alerts = await screen.findByRole("region", { name: "À surveiller" });
-    expect(await within(alerts).findByText(/Calculateur \(Navitia\) ne répond plus/)).toBeTruthy();
-    expect(within(alerts).getByText(/Véhicules \(estimated-timetable\) : 96/)).toBeTruthy();
+    const navitia = await within(alerts).findByRole("link", { name: "Calculateur (Navitia) ne répond plus : 503" });
+    expect(navitia.getAttribute("href")).toBe("/prim");
+    expect(within(alerts).getByText("Jeton d'accès falsifié : 27 aujourd'hui")).toBeTruthy();
+    expect(within(alerts).getByText(/Résolu : app.guillaumedamiens.com ne répond pas/)).toBeTruthy();
+    expect(within(alerts).getByText("Envoyées sur le téléphone")).toBeTruthy();
     const kpis = screen.getByRole("region", { name: "Chiffres clés" });
     expect(await within(kpis).findByText("42")).toBeTruthy();
     // 4 accounts and 11 guest devices today; 23 + 5 visitors of the sites
     expect(await within(kpis).findByText("15")).toBeTruthy();
     expect(within(kpis).getByText("28")).toBeTruthy();
     expect(within(kpis).getByText("2 / 2")).toBeTruthy();
+    // The server's errors of the day, and the disrupted lines (traffic as last fetched, at no PRIM cost)
+    expect(await within(kpis).findByText("3 avertissements")).toBeTruthy();
+    expect(within(kpis).getByText("dont 1 interrompue")).toBeTruthy();
+  });
+
+  it("never asks PRIM for the traffic", async () => {
+    const backend = standardBackend();
+    localStorage.setItem("admin.refreshToken", "stored");
+    for (const path of ["/", "/users", "/prim", "/data", "/server", "/admin"]) {
+      const { unmount } = render(
+        <SessionProvider>
+          <App router={createMemoryRouter(routes, { initialEntries: [path] })} />
+        </SessionProvider>,
+      );
+      await screen.findByRole("heading", { level: 1 });
+      unmount();
+    }
+    expect(backend.requests.some((request) => request.path.startsWith("/api/v2/traffic"))).toBe(false);
   });
 
   it("goes from page to page", async () => {
@@ -129,35 +157,135 @@ describe("App", () => {
     renderApp();
     await screen.findByRole("heading", { name: "Vue d'ensemble" });
 
-    fireEvent.click(screen.getByRole("link", { name: "Comptes" }));
+    fireEvent.click(screen.getByRole("link", { name: "Utilisateurs" }));
+    expect(await screen.findByText("linkedin.com")).toBeTruthy();
+    expect(screen.getByText("Visiteurs de guillaumedamiens.com")).toBeTruthy();
+    expect(screen.getAllByText("Android").length).toBeGreaterThan(0);
+    expect(screen.getByText("Android 16")).toBeTruthy();
     expect(await screen.findByText("Châtelet")).toBeTruthy();
+    expect(await screen.findByText("SocketException")).toBeTruthy();
+    expect(screen.getByText("api_client.dart:120")).toBeTruthy();
+    expect(screen.getByText("10 mesures, 90 % en 1 s ou moins.")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("link", { name: "Réseau" }));
+    fireEvent.click(screen.getByRole("link", { name: "PRIM & API" }));
+    expect(await screen.findByRole("heading", { name: "Appels PRIM par jour" })).toBeTruthy();
+    expect(await screen.findByText("GET /api/v2/stops/{stopAreaId}/departures")).toBeTruthy();
+    const prim = screen.getByRole("region", { name: "Disponibilité de PRIM" });
+    expect(await within(prim).findByText("Coupé", { exact: false })).toBeTruthy();
+    // Navitia answered half of its calls in the last hour
+    expect(await within(prim).findAllByText("50 %")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("link", { name: "Données" }));
     expect(await screen.findByText("Trafic interrompu entre Nanterre et La Défense")).toBeTruthy();
+    const realtime = screen.getByRole("region", { name: "Temps réel" });
+    expect(await within(realtime).findByText("312 lignes")).toBeTruthy();
+    expect(within(realtime).getByText("600 / 1 350")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("link", { name: "Système" }));
-    expect(await screen.findByText("Coupé", { exact: false })).toBeTruthy();
-    expect(screen.getByText("0.6.0")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Serveur" }));
+    expect(await screen.findByText("0.6.0")).toBeTruthy();
+    // No JVM details
+    expect(screen.queryByText("Ramasse-miettes")).toBeNull();
+    expect(screen.queryByText("Threads")).toBeNull();
+    const sites = screen.getByRole("region", { name: "Sites" });
+    expect(await within(sites).findAllByText("95 %")).not.toHaveLength(0);
+    const tasks = screen.getByRole("region", { name: "Tâches de fond" });
+    expect(await within(tasks).findByText("Journal des pages vues")).toBeTruthy();
+    expect(within(tasks).getByText("Dernière en échec")).toBeTruthy();
+    expect(within(tasks).getByText("Pas encore lancée")).toBeTruthy();
+    const logs = screen.getByRole("region", { name: "Erreurs du serveur" });
+    expect(await within(logs).findByText(/Page views unreadable: \/var\/log\/nginx\/access.log/)).toBeTruthy();
+    expect(within(logs).getByText("PrimClient.call:140")).toBeTruthy();
     // This site's own release: none in the tests
     expect(screen.getByText(/Administration dev/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("link", { name: "Quotas PRIM" }));
-    expect(await screen.findByRole("heading", { name: "Appels par jour" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Réglages & accès" }));
+    expect(await screen.findByRole("heading", { name: "Pilotage de l'app" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Actions" })).toBeTruthy();
+  });
 
-    fireEvent.click(screen.getByRole("link", { name: "Audience" }));
-    expect(await screen.findByText("linkedin.com")).toBeTruthy();
-    expect(screen.getByText("Visiteurs de guillaumedamiens.com")).toBeTruthy();
-    expect(screen.getByText("Android")).toBeTruthy();
+  it("sends a former page to its new place", async () => {
+    standardBackend();
+    localStorage.setItem("admin.refreshToken", "stored");
+    const router = renderApp("/system");
 
-    fireEvent.click(screen.getByRole("link", { name: "API" }));
-    expect(await screen.findByText("GET /api/v2/stops/{stopAreaId}/departures")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Serveur", level: 1 })).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/server");
+  });
+
+  it("changes a setting of the apps, and gives it back to the configuration", async () => {
+    const backend = standardBackend();
+    backend.on("PUT", "/api/admin/settings/apps.disabled-features", (body) => ({
+      body: {
+        key: "apps.disabled-features",
+        value: (body as { value: unknown }).value,
+        defaultValue: [],
+        updatedAt: new Date().toISOString(),
+      },
+    }));
+    backend.on("DELETE", "/api/admin/settings/apps.min-versions", {
+      body: { key: "apps.min-versions", value: {}, defaultValue: {}, updatedAt: null },
+    });
+    localStorage.setItem("admin.refreshToken", "stored");
+    renderApp("/admin");
+
+    const features = await screen.findByRole("form", { name: "Fonctions coupées" });
+    const save = within(features).getByRole("button", { name: "Enregistrer" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(within(features).getByRole("checkbox"));
+    fireEvent.click(save);
+    expect(await within(features).findByText("Nouvelle valeur : fonctions coupées.")).toBeTruthy();
+    expect(backend.requests.find((request) => request.method === "PUT")?.body).toEqual({ value: ["vehicles"] });
+
+    const versions = screen.getByRole("form", { name: "Versions minimales" });
+    expect((within(versions).getByLabelText("Android") as HTMLInputElement).value).toBe("0.4.0");
+    fireEvent.click(within(versions).getByRole("button", { name: "Revenir à la configuration" }));
+    expect(await within(versions).findByText("Valeur de la configuration rendue : versions minimales.")).toBeTruthy();
+    expect(
+      backend.requests.some((request) => request.method === "DELETE" && request.path === "/api/admin/settings/apps.min-versions"),
+    ).toBe(true);
+  });
+
+  it("refuses a version that isn't X.Y.Z before sending it", async () => {
+    standardBackend();
+    localStorage.setItem("admin.refreshToken", "stored");
+    renderApp("/admin");
+
+    const versions = await screen.findByRole("form", { name: "Versions minimales" });
+    fireEvent.change(within(versions).getByLabelText("iOS"), { target: { value: "1.2" } });
+
+    expect((within(versions).getByRole("button", { name: "Enregistrer" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("sends a test notification", async () => {
+    const backend = standardBackend();
+    backend.on("POST", "/api/admin/actions/alerts-test", { body: { at: "2026-10-13T10:00:00Z", count: 1 } });
+    localStorage.setItem("admin.refreshToken", "stored");
+    renderApp("/admin");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Envoyer une notification de test" }));
+
+    expect(await screen.findByText(/Notification envoyée/)).toBeTruthy();
+  });
+
+  it("clears the server's log once confirmed", async () => {
+    const backend = standardBackend();
+    backend.on("POST", "/api/admin/actions/logs-clear", { body: { at: "2026-10-13T10:00:00Z", count: 2 } });
+    localStorage.setItem("admin.refreshToken", "stored");
+    renderApp("/server");
+    await screen.findByText("PrimClient.call:140");
+
+    fireEvent.click(screen.getByRole("button", { name: "Effacer, une fois lu" }));
+    expect(backend.requests.some((request) => request.path === "/api/admin/actions/logs-clear")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Effacer le journal" }));
+
+    expect(await screen.findByText("2 entrées effacées.")).toBeTruthy();
   });
 
   it("runs an action once confirmed", async () => {
     const backend = standardBackend();
     backend.on("POST", "/api/admin/actions/traffic", { body: { at: "2026-10-13T10:00:00Z", count: null } });
     localStorage.setItem("admin.refreshToken", "stored");
-    renderApp("/actions");
+    renderApp("/admin");
     await screen.findByRole("heading", { name: "Actions" });
 
     fireEvent.click(screen.getByRole("button", { name: "Recharger l'info trafic" }));
@@ -171,27 +299,18 @@ describe("App", () => {
   it("shows the server's journal of admin actions", async () => {
     standardBackend();
     localStorage.setItem("admin.refreshToken", "stored");
-    localStorage.setItem("admin.journal", "[]");
-    renderApp("/actions");
+    renderApp("/admin");
 
     const journal = await screen.findByRole("region", { name: "Journal" });
     expect(await within(journal).findByText(/Reconstruire l'index de recherche : 2 515/)).toBeTruthy();
     expect(within(journal).getByText(/un import était déjà en cours/)).toBeTruthy();
-    // The former local journal is dropped
-    expect(localStorage.getItem("admin.journal")).toBeNull();
   });
 
   it("shows what the backend refused and who can get in", async () => {
     standardBackend();
     localStorage.setItem("admin.refreshToken", "stored");
-    renderApp();
-    await screen.findByRole("heading", { name: "Vue d'ensemble" });
+    renderApp("/admin");
 
-    // 27 forged access tokens today: worth a look from the overview
-    const alerts = await screen.findByRole("region", { name: "À surveiller" });
-    expect(await within(alerts).findByText(/Jeton d'accès falsifié : 27 aujourd'hui/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("link", { name: "Sécurité" }));
     const refusals = await screen.findByRole("region", { name: "Refus" });
     expect(await within(refusals).findByText("Session réutilisée")).toBeTruthy();
     expect(within(refusals).getByText("31")).toBeTruthy();
@@ -218,7 +337,7 @@ describe("App", () => {
     }));
     backend.on("DELETE", "/api/v2/me/api-tokens/7", { status: 204 });
     localStorage.setItem("admin.refreshToken", "stored");
-    renderApp("/security");
+    renderApp("/admin");
     await screen.findByText("Bruno");
 
     fireEvent.change(screen.getByLabelText("Nom"), { target: { value: " Script " } });
@@ -244,7 +363,7 @@ describe("App", () => {
     backend.on("DELETE", "/api/v2/me/sessions", { body: { closed: 3 } });
     localStorage.setItem("admin.refreshToken", "stored");
     fakeGoogle();
-    renderApp("/security");
+    renderApp("/admin");
     await screen.findByText(/3 sessions ouvertes/);
 
     fireEvent.click(screen.getByRole("button", { name: "Se déconnecter partout" }));
@@ -259,7 +378,7 @@ describe("App", () => {
     const backend = standardBackend();
     backend.on("POST", "/api/gtfs", { status: 409 });
     localStorage.setItem("admin.refreshToken", "stored");
-    renderApp("/actions");
+    renderApp("/admin");
     await screen.findByRole("heading", { name: "Actions" });
 
     fireEvent.click(screen.getByRole("button", { name: "Importer le GTFS" }));

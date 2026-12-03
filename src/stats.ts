@@ -1,23 +1,22 @@
-// What the pages compute from the backend's answers: series per day, totals, labels, and the alerts of the overview.
+// What the pages compute from the backend's answers: series per day, totals, labels and tones.
 
 import type {
+  AlertKind,
+  AvailabilityHour,
   Caller,
   DayCount,
   MetricCount,
   Feature,
   GtfsImport,
-  Network,
   PrimApi,
   QuotaDay,
-  Security,
   SecurityEventKind,
   Severity,
   SiteCheck,
-  Status,
-  SystemInfo,
+  Telemetry,
   TransportMode,
 } from "./api/types";
-import { addDays, daysBetween, number, parisDate, percent, relative } from "./format";
+import { addDays, parisDate } from "./format";
 
 export const FEATURES: { feature: Feature; label: string }[] = [
   { feature: "DEPARTURES", label: "Départs" },
@@ -171,107 +170,8 @@ export function siteTone(site: SiteCheck): Tone {
   return "ok";
 }
 
-export interface Alert {
-  tone: "warn" | "bad";
-  text: string;
-  /** The page that tells more */
-  to: string;
-}
-
 /** The GTFS import refuses to start under this much free disk (application.gtfs.min-free-disk-gb) */
 export const GTFS_MIN_FREE_DISK = 6 * 1024 ** 3;
-
-/** What needs a look, worst first */
-export function alerts(
-  {
-    status,
-    system,
-    sites,
-    network,
-    security,
-  }: { status?: Status; system?: SystemInfo; sites?: SiteCheck[]; network?: Network; security?: Security },
-  now = Date.now(),
-): Alert[] {
-  const found: Alert[] = [...securityAlerts(security)];
-  if (status) {
-    if (status.gtfsStale) {
-      found.push({
-        tone: "bad",
-        text: `Aucun import GTFS réussi depuis plus de 26 h (dernier : ${relative(status.lastGtfsSuccess?.finishedAt, now)})`,
-        to: "/network",
-      });
-    }
-    if (status.lastGtfsImport?.status === "FAILED") {
-      found.push({
-        tone: "warn",
-        text: `Le dernier import GTFS a échoué : ${status.lastGtfsImport.error ?? "erreur inconnue"}`,
-        to: "/network",
-      });
-    }
-    for (const circuit of status.prim) {
-      if (circuit.state === "OPEN") {
-        found.push({ tone: "bad", text: `${API_LABELS[circuit.api]} ne répond plus : ${circuit.lastError ?? "erreur"}`, to: "/system" });
-      } else if (circuit.state === "TRIAL") {
-        found.push({ tone: "warn", text: `${API_LABELS[circuit.api]} : nouvel essai après des échecs`, to: "/system" });
-      }
-    }
-    for (const quota of status.quotas) {
-      const ratio = quota.limit > 0 ? quota.used / quota.limit : 0;
-      const tone = usageTone(ratio);
-      if (tone !== "ok") {
-        found.push({ tone, text: `${API_LABELS[quota.api]} : ${percent(ratio)} du quota utilisable aujourd'hui`, to: "/usage" });
-      }
-      if (quota.guestLimit > 0 && quota.guestUsed / quota.guestLimit >= 0.9) {
-        found.push({ tone: "warn", text: `${API_LABELS[quota.api]} : la part des invités est presque épuisée`, to: "/usage" });
-      }
-    }
-  }
-  for (const site of sites ?? []) {
-    const name = siteName(site.url);
-    if (site.status === null) {
-      found.push({ tone: "bad", text: `${name} ne répond pas${site.error ? ` (${site.error})` : ""}`, to: "/system" });
-    } else if (site.status >= 400) {
-      found.push({ tone: site.status >= 500 ? "bad" : "warn", text: `${name} répond ${site.status}`, to: "/system" });
-    }
-    if (site.certificateExpiry) {
-      const tone = certificateTone(site.certificateExpiry, now);
-      if (tone !== "ok") {
-        found.push({ tone, text: `Le certificat de ${name} expire ${relative(site.certificateExpiry, now)}`, to: "/system" });
-      }
-    }
-  }
-  if (system) {
-    if (system.diskFree < GTFS_MIN_FREE_DISK) {
-      found.push({ tone: "warn", text: "Moins de 6 Go libres sur le disque : l'import GTFS sera refusé", to: "/system" });
-    }
-    if (system.heapMax > 0 && system.heapUsed / system.heapMax >= 0.9) {
-      found.push({ tone: "warn", text: `Mémoire de la JVM : ${percent(system.heapUsed / system.heapMax)} utilisée`, to: "/system" });
-    }
-  }
-  if (network) {
-    const today = parisDate(now);
-    if (network.calendar.until && daysBetween(today, network.calendar.until) < 7) {
-      found.push({
-        tone: "warn",
-        text: `Les horaires du GTFS s'arrêtent ${relative(`${network.calendar.until}T23:59:59Z`, now)}`,
-        to: "/network",
-      });
-    }
-    if (
-      network.publishedVersion &&
-      network.importedVersion &&
-      Date.parse(network.publishedVersion) > Date.parse(network.importedVersion) &&
-      now - Date.parse(network.publishedVersion) > 2 * 3_600_000
-    ) {
-      found.push({
-        tone: "warn",
-        text: `Une version du GTFS publiée ${relative(network.publishedVersion, now)} n'est pas importée`,
-        to: "/network",
-      });
-    }
-  }
-  return found.sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "bad" ? -1 : 1));
-}
 
 /** A metric per day (a day may come twice: its closed count and late members, added up) */
 export function metricPerDay(metrics: MetricCount[], metric: string, days: string[]): number[] {
@@ -357,33 +257,6 @@ export function securityTone(kind: SecurityEventKind, today: number): Tone {
   return "ok";
 }
 
-export function securityAlerts(security: Security | undefined): Alert[] {
-  if (!security) return [];
-  const found: Alert[] = [];
-  if (security.access.admins > security.adminEmails) {
-    found.push({
-      tone: "bad",
-      text: `${number(security.access.admins)} comptes administrateurs pour ${number(security.adminEmails)} adresse${security.adminEmails > 1 ? "s" : ""} prévue${security.adminEmails > 1 ? "s" : ""}`,
-      to: "/security",
-    });
-  }
-  for (const event of security.events) {
-    const tone = securityTone(event.kind, event.today);
-    if (tone !== "ok") {
-      const label = SECURITY_EVENTS.find((known) => known.kind === event.kind)?.label ?? event.kind;
-      found.push({ tone, text: `${label} : ${number(event.today)} aujourd'hui`, to: "/security" });
-    }
-  }
-  if (security.access.apiTokensExpiringSoon > 0) {
-    found.push({
-      tone: "warn",
-      text: `${number(security.access.apiTokensExpiringSoon)} jeton${security.access.apiTokensExpiringSoon > 1 ? "s" : ""} d'API expire${security.access.apiTokensExpiringSoon > 1 ? "nt" : ""} dans moins de 30 jours`,
-      to: "/security",
-    });
-  }
-  return found;
-}
-
 /** Names of the admin actions journaled by the server */
 export const ACTION_LABELS: Record<string, string> = {
   "gtfs-import": "Importer le GTFS",
@@ -392,4 +265,183 @@ export const ACTION_LABELS: Record<string, string> = {
   "search-index": "Reconstruire l'index de recherche",
   "prim-circuits": "Rétablir les appels à PRIM",
   "sessions-cleanup": "Purger les sessions",
+  "logs-clear": "Effacer le journal du serveur",
+  "alerts-test": "Notification de test",
+};
+
+/** An action of the journal: a setting's key after "setting:" or "setting-reset:" */
+export function actionLabel(action: string): string {
+  if (action.startsWith("setting:")) return `Réglage ${SETTING_LABELS[action.slice(8)]?.label ?? action.slice(8)} modifié`;
+  if (action.startsWith("setting-reset:"))
+    return `Réglage ${SETTING_LABELS[action.slice(14)]?.label ?? action.slice(14)} rendu à la configuration`;
+  return ACTION_LABELS[action] ?? action;
+}
+
+/** The page that tells more about an alert of the server */
+export const ALERT_PAGES: Record<AlertKind, string> = {
+  gtfs: "/data",
+  prim: "/prim",
+  quota: "/prim",
+  site: "/server",
+  certificate: "/server",
+  machine: "/server",
+  security: "/admin#security",
+  task: "/server#tasks",
+  logs: "/server#logs",
+};
+
+/** The server's background tasks (TaskJournal), what they do and how often */
+export const TASKS: Record<string, { label: string; schedule: string }> = {
+  "gtfs-watch": { label: "Surveillance du GTFS", schedule: "toutes les 15 min" },
+  "vehicles-network": { label: "Véhicules de tout le réseau", schedule: "chaque minute quand une ligne est suivie" },
+  traffic: { label: "Info trafic", schedule: "au plus toutes les 3 min, quand on la demande" },
+  elevators: { label: "Ascenseurs", schedule: "au plus chaque heure, quand on les demande" },
+  "pages-log": { label: "Journal des pages vues", schedule: "toutes les 5 min" },
+  "quota-save": { label: "Enregistrement des quotas", schedule: "toutes les 30 s" },
+  "usage-close-days": { label: "Clôture des statistiques", schedule: "chaque nuit à 0 h 10" },
+  "sessions-cleanup": { label: "Purge des sessions", schedule: "chaque nuit à 4 h" },
+  "sites-check": { label: "Vérification des sites", schedule: "chaque minute" },
+  alerts: { label: "Alertes", schedule: "chaque minute" },
+};
+
+/** The settings an admin changes without a deployment (website-back's Settings) */
+export const SETTING_LABELS: Record<string, { label: string; unit?: string }> = {
+  "apps.min-versions": { label: "versions minimales" },
+  "apps.disabled-features": { label: "fonctions coupées" },
+  "apps.notice": { label: "message des apps" },
+  "quota.guest-share": { label: "part des invités dans les quotas PRIM" },
+  "budget.guest-journeys-per-day": { label: "itinéraires par appareil invité et par jour" },
+  "budget.guest-journeys-per-ip-per-day": { label: "itinéraires des invités par adresse et par jour" },
+  "budget.user-journeys-per-day": { label: "itinéraires par compte et par jour" },
+  "budget.user-journeys-per-hour": { label: "itinéraires par compte et par heure" },
+  "budget.guest-tokens-per-ip-per-hour": { label: "appareils invités par adresse et par heure" },
+  "rate-limit.auth-per-minute": { label: "connexions par adresse et par minute" },
+  "rate-limit.user-per-minute": { label: "requêtes par compte et par minute" },
+  "rate-limit.anonymous-per-minute": { label: "requêtes par invité ou adresse et par minute" },
+};
+
+export interface AvailabilitySummary {
+  checks: number;
+  failures: number;
+  /** Share of checks answered, null without any */
+  ratio: number | null;
+  averageMillis: number | null;
+  maxMillis: number;
+}
+
+/** The hours of [target] added up: all of them, or those within the last [withinMs] */
+export function availabilityOf(hours: AvailabilityHour[], target: string, withinMs?: number, now = Date.now()): AvailabilitySummary {
+  const since = withinMs === undefined ? -Infinity : now - withinMs;
+  // An hour counts while it ends after [since]
+  const rows = hours.filter((hour) => hour.target === target && Date.parse(hour.hour) + 3_600_000 > since);
+  const checks = sum(rows.map((row) => row.checks));
+  const failures = sum(rows.map((row) => row.failures));
+  return {
+    checks,
+    failures,
+    ratio: checks > 0 ? (checks - failures) / checks : null,
+    averageMillis: checks > 0 ? Math.round(sum(rows.map((row) => row.totalMillis)) / checks) : null,
+    maxMillis: Math.max(0, ...rows.map((row) => row.maxMillis)),
+  };
+}
+
+/** Share of checks answered per Paris day of [days] (null for a day without check) */
+export function availabilityPerDay(hours: AvailabilityHour[], target: string, days: string[]): (number | null)[] {
+  return days.map((day) => {
+    const rows = hours.filter((hour) => hour.target === target && parisDayOf(hour.hour) === day);
+    const checks = sum(rows.map((row) => row.checks));
+    return checks > 0 ? (checks - sum(rows.map((row) => row.failures))) / checks : null;
+  });
+}
+
+/** 99.9 % and more: ok; from 99 %: warn; below: bad */
+export function availabilityTone(ratio: number | null): Tone {
+  if (ratio === null) return "ok";
+  return ratio >= 0.999 ? "ok" : ratio >= 0.99 ? "warn" : "bad";
+}
+
+export interface AppError {
+  version: string;
+  kind: string;
+  where: string;
+  count: number;
+  lastDay: string;
+}
+
+/** The apps' errors of the telemetry ("error:<version>:<type>@<place>"), the most frequent first */
+export function appErrors(metrics: Telemetry["metrics"]): AppError[] {
+  const errors = new Map<string, AppError>();
+  for (const { day, metric, count } of metrics) {
+    const match = /^error:([^:]+):([^@]+)@(.*)$/.exec(metric);
+    if (!match) continue;
+    const [, version, kind, where] = match;
+    const known = errors.get(metric);
+    errors.set(metric, {
+      version,
+      kind,
+      where,
+      count: (known?.count ?? 0) + count,
+      lastDay: known && known.lastDay > day ? known.lastDay : day,
+    });
+  }
+  return [...errors.values()].sort((a, b) => b.count - a.count || b.lastDay.localeCompare(a.lastDay));
+}
+
+/** A telemetry metric per day ("feature:go") */
+export function telemetryPerDay(metrics: Telemetry["metrics"], metric: string, days: string[]): number[] {
+  return days.map((day) => sum(metrics.filter((entry) => entry.metric === metric && entry.day === day).map((entry) => entry.count)));
+}
+
+/** The names after [prefix] in the metrics ("feature:go" → "go"), the most counted first */
+export function telemetryNames(metrics: Telemetry["metrics"], prefix: string): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const { metric, count } of metrics) {
+    if (metric.startsWith(prefix)) counts.set(metric.slice(prefix.length), (counts.get(metric.slice(prefix.length)) ?? 0) + count);
+  }
+  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** Errors and warnings the server logged in the last 24 hours */
+export function logsOfTheDay(perHour: { hour: string; warnings: number; errors: number }[], now = Date.now()) {
+  const recent = perHour.filter((hour) => Date.parse(hour.hour) + 3_600_000 > now - 86_400_000);
+  return { errors: sum(recent.map((hour) => hour.errors)), warnings: sum(recent.map((hour) => hour.warnings)) };
+}
+
+/** The last 48 hours (ISO, on the hour), oldest first, with the counts logged in each */
+export function logsPerHour(perHour: { hour: string; warnings: number; errors: number }[], now = Date.now()) {
+  const current = Math.floor(now / 3_600_000) * 3_600_000;
+  return Array.from({ length: 48 }, (_, index) => {
+    const at = current - (47 - index) * 3_600_000;
+    const counted = perHour.find((entry) => Date.parse(entry.hour) === at);
+    return { hour: new Date(at).toISOString(), warnings: counted?.warnings ?? 0, errors: counted?.errors ?? 0 };
+  });
+}
+
+export const TIMING_BUCKETS: { bucket: string; label: string }[] = [
+  { bucket: "le100", label: "≤ 0,1 s" },
+  { bucket: "le250", label: "0,1 à 0,25 s" },
+  { bucket: "le500", label: "0,25 à 0,5 s" },
+  { bucket: "le1000", label: "0,5 à 1 s" },
+  { bucket: "le2500", label: "1 à 2,5 s" },
+  { bucket: "le5000", label: "2,5 à 5 s" },
+  { bucket: "le10000", label: "5 à 10 s" },
+  { bucket: "more", label: "plus de 10 s" },
+];
+
+export const FEATURE_LABELS: Record<string, string> = {
+  go: "GO (guidage)",
+  journey: "Itinéraires",
+  map: "Carte",
+  stop: "Fiche arrêt",
+  line: "Fiche ligne",
+  search: "Recherche",
+  traffic: "Info trafic",
+  favorites: "Favoris",
+  bikes: "Vélib",
+};
+
+export const TIMING_LABELS: Record<string, string> = {
+  startup: "Démarrage de l'app",
+  departures: "Départs d'un arrêt",
+  journey: "Recherche d'itinéraire",
 };

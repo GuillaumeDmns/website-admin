@@ -2,6 +2,14 @@
 
 import type {
   Accounts,
+  AdminTraffic,
+  Alerts,
+  Availability,
+  Logs,
+  Realtime,
+  Setting,
+  TaskState,
+  Telemetry,
   ApiToken,
   ApiUsage,
   Audience,
@@ -212,6 +220,8 @@ export const audience = (): Audience => ({
     { day: today(), metric: "platform:web", count: 6 },
     { day: today(), metric: "version:0.5.0", count: 8 },
     { day: today(), metric: "version:dev", count: 1 },
+    { day: today(), metric: "os:android-16", count: 7 },
+    { day: today(), metric: "os:web-firefox", count: 2 },
     { day: today(), metric: "visitors:guillaumedamiens.com", count: 23 },
     { day: today(), metric: "visitors:app.guillaumedamiens.com", count: 5 },
   ],
@@ -268,3 +278,134 @@ export const security = (): Security => ({
 export const apiTokens = (): ApiToken[] => [
   { id: 7, name: "Bruno", createdAt: "2026-09-01T10:00:00Z", expiresAt: "2027-09-01T10:00:00Z", lastUsedAt: new Date().toISOString() },
 ];
+
+export const adminTraffic = (): AdminTraffic => ({ snapshotAt: new Date(Date.now() - 60_000).toISOString(), lines: traffic() });
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const hourOf = (hoursAgo: number) => new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - hoursAgo * 3_600_000).toISOString();
+
+export const alerts = (): Alerts => ({
+  checkedAt: minutesAgo(0),
+  alerts: [
+    { id: "prim-open:NAVITIA", kind: "prim", tone: "bad", text: "Calculateur (Navitia) ne répond plus : 503", since: minutesAgo(12) },
+    { id: "security:JWT_REFUSED", kind: "security", tone: "warn", text: "Jeton d'accès falsifié : 27 aujourd'hui", since: minutesAgo(90) },
+  ],
+  raised: ["prim-open:NAVITIA"],
+  history: [
+    { at: minutesAgo(10), id: "prim-open:NAVITIA", tone: "bad", text: "Calculateur (Navitia) ne répond plus : 503", resolved: false },
+    {
+      at: minutesAgo(300),
+      id: "site-down:https://app.guillaumedamiens.com/",
+      tone: "bad",
+      text: "app.guillaumedamiens.com ne répond pas",
+      resolved: true,
+    },
+  ],
+  notifies: true,
+});
+
+export const tasks = (): TaskState[] => [
+  {
+    task: "gtfs-watch",
+    runs: 40,
+    failures: 0,
+    lastStart: minutesAgo(3),
+    lastMillis: 420,
+    running: false,
+    lastSuccess: minutesAgo(3),
+    lastFailure: null,
+    lastError: null,
+  },
+  {
+    task: "pages-log",
+    runs: 120,
+    failures: 2,
+    lastStart: minutesAgo(1),
+    lastMillis: 35,
+    running: false,
+    lastSuccess: minutesAgo(6),
+    lastFailure: minutesAgo(1),
+    lastError: "NoSuchFileException: /var/log/nginx/access.log",
+  },
+  {
+    task: "usage-close-days",
+    runs: 0,
+    failures: 0,
+    lastStart: null,
+    lastMillis: null,
+    running: false,
+    lastSuccess: null,
+    lastFailure: null,
+    lastError: null,
+  },
+];
+
+export const logs = (): Logs => ({
+  since: "2026-10-12T08:00:00Z",
+  perHour: [{ hour: hourOf(1), warnings: 3, errors: 1 }],
+  entries: [
+    {
+      level: "ERROR",
+      logger: "com.gdamiens.website.usage.PageViewReader",
+      pattern: "Page views unreadable: {}",
+      message: "Page views unreadable: /var/log/nginx/access.log",
+      exception: "java.nio.file.NoSuchFileException",
+      where: "PageViewReader.read:88",
+      count: 1,
+      first: minutesAgo(60),
+      last: minutesAgo(60),
+    },
+    {
+      level: "WARN",
+      logger: "com.gdamiens.website.client.PrimClient",
+      pattern: "PRIM {} answered {}",
+      message: "PRIM NAVITIA answered 503",
+      exception: null,
+      where: "PrimClient.call:140",
+      count: 3,
+      first: minutesAgo(70),
+      last: minutesAgo(12),
+    },
+  ],
+});
+
+export const availability = (): Availability => ({
+  hours: [
+    { hour: hourOf(1), target: "site:https://guillaumedamiens.com/", checks: 60, failures: 0, totalMillis: 3_000, maxMillis: 120 },
+    { hour: hourOf(1), target: "site:https://app.guillaumedamiens.com/", checks: 60, failures: 3, totalMillis: 6_000, maxMillis: 900 },
+    { hour: hourOf(1), target: "prim:NAVITIA", checks: 40, failures: 20, totalMillis: 8_000, maxMillis: 2_000 },
+    { hour: hourOf(30), target: "site:https://guillaumedamiens.com/", checks: 60, failures: 0, totalMillis: 3_000, maxMillis: 100 },
+  ],
+});
+
+export const realtime = (): Realtime => ({
+  vehicles: { enabled: true, snapshotAt: minutesAgo(1), lines: 312, attemptedAt: minutesAgo(1), usable: true },
+  pacing: { watchedLines: 3, linesAlone: 1, earned: 585, used: 600, limit: 1350, networkSeconds: 100 },
+  trafficSnapshotAt: minutesAgo(1),
+  elevatorsSnapshotAt: minutesAgo(40),
+});
+
+export const settings = (): Setting[] => [
+  { key: "apps.min-versions", value: { android: "0.4.0" }, defaultValue: {}, updatedAt: minutesAgo(600) },
+  { key: "apps.disabled-features", value: [], defaultValue: [], updatedAt: null },
+  { key: "apps.notice", value: {}, defaultValue: {}, updatedAt: null },
+  { key: "quota.guest-share", value: 0.15, defaultValue: 0.15, updatedAt: null },
+  { key: "budget.guest-journeys-per-day", value: 20, defaultValue: 20, updatedAt: null },
+  { key: "budget.guest-journeys-per-ip-per-day", value: 60, defaultValue: 60, updatedAt: null },
+  { key: "budget.user-journeys-per-day", value: 100, defaultValue: 100, updatedAt: null },
+  { key: "budget.user-journeys-per-hour", value: 30, defaultValue: 30, updatedAt: null },
+  { key: "budget.guest-tokens-per-ip-per-hour", value: 10, defaultValue: 10, updatedAt: null },
+  { key: "rate-limit.auth-per-minute", value: 10, defaultValue: 10, updatedAt: null },
+  { key: "rate-limit.user-per-minute", value: 120, defaultValue: 120, updatedAt: null },
+  { key: "rate-limit.anonymous-per-minute", value: 60, defaultValue: 60, updatedAt: null },
+];
+
+export const telemetry = (): Telemetry => ({
+  metrics: [
+    { day: today(), metric: "feature:journey", count: 14 },
+    { day: today(), metric: "feature:map", count: 30 },
+    { day: today(), metric: "error:0.6.0:SocketException@api_client.dart:120", count: 4 },
+    { day: today(), metric: "timing:startup:le1000", count: 9 },
+    { day: today(), metric: "timing:startup:le5000", count: 1 },
+  ],
+});

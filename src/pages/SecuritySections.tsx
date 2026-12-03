@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError, del, post } from "../api/client";
 import type { ApiToken, NewApiToken, Security, Sessions } from "../api/types";
 import { useSession } from "../auth/sessionContext";
-import { Button, Grid, Kpi, Load, Note, PageTitle, Section, StatusBadge, Table } from "../components/ui";
+import { Button, Grid, Kpi, Load, Note, Section, StatusBadge, Table } from "../components/ui";
 import { useApi } from "../data";
 import { dateTime, number, relative } from "../format";
 import { SECURITY_EVENTS, securityTone } from "../stats";
@@ -24,15 +24,11 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
  * What the backend refused since it started, who can get in (admin accounts, sessions, API tokens), and the signed-in
  * admin's own access: its API tokens and its sessions
  */
-export default function SecurityPage() {
+export function SecuritySections() {
   const security = useApi<Security>("/api/admin/stats/security");
 
   return (
     <>
-      <PageTitle title="Sécurité">
-        Ce que le serveur a refusé depuis son démarrage, qui peut entrer, et vos propres accès : jetons d'API et sessions.
-      </PageTitle>
-
       <Section title="Accès" id="access">
         <Load resource={security} label="la sécurité">
           {(data) => (

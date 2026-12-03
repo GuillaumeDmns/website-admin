@@ -1,15 +1,13 @@
 import type { PrimApi, Quotas, Status } from "../api/types";
 import { BarChart } from "../components/charts";
-import { Period } from "../components/Period";
-import { Load, Meter, Note, PageTitle, Section, Table } from "../components/ui";
-import { usePeriod, useApi } from "../data";
+import { Load, Meter, Note, Section, Table } from "../components/ui";
+import { useApi } from "../data";
 import { compact, longDay, number, percent, relative, shortDay } from "../format";
 import { API_LABELS, callsPerApi, callsPerFeature, dayRange, FEATURES, sum } from "../stats";
 import styles from "./pages.module.css";
 
 /** PRIM calls: today against the quotas, then per day (what the app's use costs) */
-export default function Usage() {
-  const [days, setDays] = usePeriod(30);
+export function QuotaSections({ days }: { days: number }) {
   const status = useApi<Status>("/api/admin/status");
   const quotas = useApi<Quotas>(`/api/admin/stats/quotas?days=${days}`);
   const range = dayRange(days);
@@ -17,12 +15,7 @@ export default function Usage() {
 
   return (
     <>
-      <PageTitle title="Quotas PRIM">
-        Les appels de l'application aux API d'Île-de-France Mobilités (PRIM), qui ont chacune un quota par jour : ce que coûte l'usage de
-        l'application. Les invités (sans compte) n'ont droit qu'à 15 % de chaque quota.
-      </PageTitle>
-
-      <Section title="Aujourd'hui" id="today">
+      <Section title="Quotas du jour" id="quotas">
         <Load resource={status} label="les quotas du jour">
           {(data) => (
             <>
@@ -89,7 +82,7 @@ export default function Usage() {
         </Load>
       </Section>
 
-      <Section title="Appels par jour" id="per-day" aside={<Period days={days} onChange={setDays} />}>
+      <Section title="Appels PRIM par jour" id="per-day">
         <Load resource={quotas} label="l'historique des appels">
           {(data) => {
             const perFeature = callsPerFeature(data.days, range);
@@ -135,7 +128,7 @@ export default function Usage() {
         </Note>
       </Section>
 
-      <Section title="Invités" id="guests">
+      <Section title="Appels PRIM des invités" id="guests">
         <Load resource={quotas} label="l'historique des appels">
           {(data) => {
             const guests = callsPerFeature(data.days, range, true);
@@ -151,7 +144,7 @@ export default function Usage() {
         </Load>
       </Section>
 
-      <Section title="Totaux de la période" id="totals">
+      <Section title="Appels PRIM de la période" id="totals">
         <Load resource={quotas} label="l'historique des appels">
           {(data) => {
             const perFeature = callsPerFeature(data.days, range);
