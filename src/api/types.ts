@@ -144,18 +144,12 @@ export interface SystemInfo {
   startedAt: string;
   uptimeSeconds: number;
   processors: number;
-  processCpu: number | null;
   systemCpu: number | null;
   loadAverage: number | null;
   heapUsed: number;
   heapMax: number;
-  nonHeapUsed: number;
   memoryTotal: number | null;
   memoryFree: number | null;
-  threads: number;
-  peakThreads: number;
-  gcCount: number;
-  gcMillis: number;
   diskFree: number;
   diskTotal: number;
 }
