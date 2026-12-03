@@ -134,6 +134,8 @@ describe("App", () => {
     // The server's errors of the day, and the disrupted lines (traffic as last fetched, at no PRIM cost)
     expect(await within(kpis).findByText("3 avertissements")).toBeTruthy();
     expect(within(kpis).getByText("dont 1 interrompue")).toBeTruthy();
+    // The app's errors of the day, from what the apps send
+    expect(await within(kpis).findByText("4 sur 7 jours, tous appareils")).toBeTruthy();
   });
 
   it("holds without any quota, task, log or telemetry yet (a server just started)", async () => {

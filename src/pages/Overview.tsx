@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
 
-import type { Accounts, AdminTraffic, Alerts, Audience, Logs, Quotas, Sites, Status, SystemInfo } from "../api/types";
+import type { Accounts, AdminTraffic, Alerts, Audience, Logs, Quotas, Sites, Status, SystemInfo, Telemetry } from "../api/types";
 import { Sparkline } from "../components/charts";
 import { Grid, Kpi, Load, Note, PageTitle, Section, StatusBadge } from "../components/ui";
 import { useApi } from "../data";
 import { compact, dateTime, duration, number, percent, relative, time } from "../format";
 import {
   ALERT_PAGES,
+  appErrors,
   callsPerApi,
   certificateTone,
   cumulative,
@@ -95,6 +96,7 @@ function KeyFigures() {
   const traffic = useApi<AdminTraffic>("/api/admin/traffic");
   const audience = useApi<Audience>("/api/admin/stats/audience?days=30");
   const logs = useApi<Logs>("/api/admin/logs");
+  const telemetry = useApi<Telemetry>("/api/admin/stats/telemetry?days=7");
   const days = dayRange(30);
 
   return (
@@ -224,6 +226,23 @@ function KeyFigures() {
                 detail={`${number(warnings)} avertissement${warnings > 1 ? "s" : ""}`}
                 tone={errors > 0 ? "warn" : undefined}
                 to="/server#logs"
+              />
+            );
+          }}
+        </Load>
+        <Load resource={telemetry} label="ce que les apps envoient">
+          {({ metrics }) => {
+            const week = dayRange(7);
+            const perDay = week.map((day) => sum(appErrors(metrics.filter((metric) => metric.day === day)).map((error) => error.count)));
+            const today = perDay.at(-1) ?? 0;
+            return (
+              <Kpi
+                label="Erreurs de l'app aujourd'hui"
+                value={number(today)}
+                detail={`${number(sum(perDay))} sur 7 jours, tous appareils`}
+                tone={today > 0 ? "warn" : undefined}
+                to="/users#app-errors"
+                chart={<Sparkline values={perDay} label="Erreurs de l'app par jour sur 7 jours" />}
               />
             );
           }}
