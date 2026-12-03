@@ -136,7 +136,7 @@ describe("App", () => {
     expect(await within(kpis).findByText("3 avertissements")).toBeTruthy();
     expect(within(kpis).getByText("dont 1 interrompue")).toBeTruthy();
     // The app's errors of the day, from what the apps send
-    expect(await within(kpis).findByText("4 sur 7 jours, tous appareils")).toBeTruthy();
+    expect(await within(kpis).findByText("7 sur 7 jours, tous appareils")).toBeTruthy();
   });
 
   it("holds without any quota, task, log or telemetry yet (a server just started)", async () => {
@@ -198,8 +198,16 @@ describe("App", () => {
     expect(screen.getByText("Android 16")).toBeTruthy();
     expect(screen.getByText("Téléphone")).toBeTruthy();
     expect(await screen.findByText("Châtelet")).toBeTruthy();
-    expect(await screen.findByText("SocketException")).toBeTruthy();
-    expect(screen.getByText("api_client.dart:120")).toBeTruthy();
+    const errors = await screen.findByRole("region", { name: "Erreurs de l'app" });
+    expect(within(errors).getAllByText("SocketException")).toHaveLength(2);
+    // Seen with 0.6.0 only: brought by the update
+    const fresh = within(errors).getByText("RangeError").closest("tr") as HTMLElement;
+    expect(within(fresh).getByText("nouvelle")).toBeTruthy();
+    fireEvent.change(within(errors).getByLabelText("Version"), { target: { value: "new" } });
+    expect(within(errors).queryByText("SocketException")).toBeNull();
+    fireEvent.change(within(errors).getByLabelText("Version"), { target: { value: "0.5.0" } });
+    expect(within(errors).getByText("api_client.dart:120")).toBeTruthy();
+    expect(within(errors).queryByText("RangeError")).toBeNull();
     expect(screen.getByText("10 mesures, 90 % en 1 s ou moins.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "PRIM & API" }));

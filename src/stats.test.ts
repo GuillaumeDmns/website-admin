@@ -5,11 +5,13 @@ import {
   appErrors,
   availabilityOf,
   compareVersions,
+  errorVersions,
   failuresPerDay,
   forecastText,
   availabilityTone,
   logsOfTheDay,
   logsPerHour,
+  newErrors,
   releasesOf,
   SECURITY_EVENT_THRESHOLD,
   securityTone,
@@ -303,5 +305,20 @@ describe("versions", () => {
       ["android", "0.4.0", 0, 9],
       ["web", "0.5.0", 0, 1],
     ]);
+  });
+});
+
+describe("app errors per version", () => {
+  const error = (version: string, kind: string, where = "a.dart:1") => ({ version, kind, where, count: 1, lastDay: "2026-12-04" });
+
+  it("lists the versions, the latest first", () => {
+    expect(errorVersions([error("0.9.0", "A"), error("unknown", "A"), error("0.10.0", "B")])).toEqual(["0.10.0", "0.9.0"]);
+  });
+
+  it("finds what the latest version brought", () => {
+    const errors = [error("0.9.0", "StateError"), error("0.10.0", "StateError"), error("0.10.0", "RangeError", "b.dart:2")];
+    expect([...newErrors(errors)]).toEqual(["0.10.0:RangeError@b.dart:2"]);
+    // A single version: nothing to compare with
+    expect(newErrors([error("0.10.0", "RangeError")]).size).toBe(0);
   });
 });

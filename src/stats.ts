@@ -464,6 +464,29 @@ export interface AppError {
   lastDay: string;
 }
 
+/** The versions of the errors, the latest first ("unknown" left out) */
+export function errorVersions(errors: AppError[]): string[] {
+  return [...new Set(errors.map((error) => error.version).filter((version) => version !== "unknown"))].sort((a, b) =>
+    compareVersions(b, a),
+  );
+}
+
+/**
+ * The errors of the latest X.Y.Z version not seen with an earlier one over the period ("<version>:<type>@<place>"): what the
+ * update brought. None with a single version (nothing to compare with).
+ */
+export function newErrors(errors: AppError[]): Set<string> {
+  const versions = errorVersions(errors).filter((version) => /^\d+\.\d+\.\d+$/.test(version));
+  if (versions.length < 2) return new Set();
+  const [latest] = versions;
+  const before = new Set(errors.filter((error) => error.version !== latest).map((error) => `${error.kind}@${error.where}`));
+  return new Set(
+    errors
+      .filter((error) => error.version === latest && !before.has(`${error.kind}@${error.where}`))
+      .map((error) => `${error.version}:${error.kind}@${error.where}`),
+  );
+}
+
 /** The apps' errors of the telemetry ("error:<version>:<type>@<place>"), the most frequent first */
 export function appErrors(metrics: Telemetry["metrics"]): AppError[] {
   const errors = new Map<string, AppError>();

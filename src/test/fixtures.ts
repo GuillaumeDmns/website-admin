@@ -431,6 +431,8 @@ export const telemetry = (): Telemetry => ({
     { day: today(), metric: "feature:journey", count: 14 },
     { day: today(), metric: "feature:map", count: 30 },
     { day: today(), metric: "error:0.6.0:SocketException@api_client.dart:120", count: 4 },
+    { day: today(), metric: "error:0.5.0:SocketException@api_client.dart:120", count: 1 },
+    { day: today(), metric: "error:0.6.0:RangeError@go_card.dart:42", count: 2 },
     { day: today(), metric: "timing:startup:le1000", count: 9 },
     { day: today(), metric: "timing:startup:le5000", count: 1 },
   ],
