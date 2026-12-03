@@ -429,13 +429,13 @@ export const TIMING_BUCKETS: { bucket: string; label: string }[] = [
 export const FEATURE_LABELS: Record<string, string> = {
   go: "GO (guidage)",
   journey: "Itinéraires",
-  map: "Carte",
+  map: "Point sur la carte",
   stop: "Fiche arrêt",
   line: "Fiche ligne",
   search: "Recherche",
   traffic: "Info trafic",
-  favorites: "Favoris",
-  bikes: "Vélib",
+  favorite: "Favoris ajoutés",
+  bikes: "Station Vélib",
 };
 
 export const TIMING_LABELS: Record<string, string> = {
