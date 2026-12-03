@@ -31,7 +31,6 @@ export function AudienceSections({ days }: { days: number }) {
             ),
           }));
           const platforms = metricGroups(data.metrics, "platform:", today);
-          const versions = metricGroups(data.metrics, "version:", today);
           const systems = metricGroups(data.metrics, "os:", today);
           const devices = metricGroups(data.metrics, "device:", today);
           const average = (values: number[]) => oneDecimal(sum(values) / Math.max(1, values.length));
@@ -78,18 +77,6 @@ export function AudienceSections({ days }: { days: number }) {
                         }))}
                       />
                     )}
-                    <h3>Versions en circulation aujourd'hui</h3>
-                    {versions.length === 0 ? (
-                      <Note>Pas encore d'appareil aujourd'hui.</Note>
-                    ) : (
-                      <HBars
-                        rows={versions.map((entry) => ({
-                          key: entry.name,
-                          label: entry.name === "dev" ? "développement" : entry.name,
-                          value: entry.count,
-                        }))}
-                      />
-                    )}
                     <h3>Systèmes aujourd'hui</h3>
                     {systems.length === 0 ? (
                       <Note>Pas encore de système connu aujourd'hui : seules les versions récentes de l'app l'envoient.</Note>
@@ -112,8 +99,7 @@ export function AudienceSections({ days }: { days: number }) {
                 </div>
                 <Note>
                   Appareils comptés une fois par jour, qu'ils fassent une requête ou mille ; les jours ne s'additionnent pas (un même
-                  appareil revient d'un jour sur l'autre). Plateformes et versions : envoyées par les versions de l'app qui suivent celle-ci
-                  (0.4.0).
+                  appareil revient d'un jour sur l'autre). Plateformes : envoyées par les versions de l'app qui suivent celle-ci (0.4.0).
                 </Note>
               </Section>
 

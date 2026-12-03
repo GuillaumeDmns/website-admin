@@ -344,6 +344,29 @@ describe("App", () => {
     expect(within(history).getByText("configuration")).toBeTruthy();
   });
 
+  it("raises a platform's minimum version once told how many devices it turns away", async () => {
+    const backend = standardBackend();
+    backend.on("PUT", "/api/admin/settings/apps.min-versions", { body: fixtures.settings()[0] });
+    localStorage.setItem("admin.refreshToken", "stored");
+    renderApp("/users");
+
+    const versions = await screen.findByRole("region", { name: "Versions de l'app" });
+    expect(await within(versions).findByRole("img", { name: /Part des appareils par version/ })).toBeTruthy();
+    const android = (await within(versions).findAllByRole("row")).find(
+      (row) => within(row).queryByText("Android") && within(row).queryByText("0.5.0"),
+    ) as HTMLElement;
+    // Android 0.4.0 is already required
+    expect(within(versions).getByText("exigée")).toBeTruthy();
+    fireEvent.click(within(android).getByRole("button", { name: "Exiger cette version" }));
+
+    const confirm = within(versions).getByRole("alertdialog", { name: "Exiger une version" });
+    expect(within(confirm).getByText(/2 appareils d'aujourd'hui sur 9 \(22,2\s%\) devront se mettre à jour/)).toBeTruthy();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Confirmer" }));
+    await waitFor(() =>
+      expect(backend.requests.find((request) => request.method === "PUT")?.body).toEqual({ value: { android: "0.5.0" } }),
+    );
+  });
+
   it("sends the summary of the day before now", async () => {
     const backend = standardBackend();
     backend.on("POST", "/api/admin/actions/daily-summary", { body: { text: "Utilisateurs : 42 comptes", pushed: true } });

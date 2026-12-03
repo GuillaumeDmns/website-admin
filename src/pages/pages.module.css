@@ -335,3 +335,14 @@
   color: var(--ink-soft);
   cursor: default;
 }
+
+/* A confirmation asked inline, before a change that turns devices away */
+.confirm {
+  margin-top: 1rem;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--warn);
+}
+
+.confirm p {
+  margin-top: 0;
+}

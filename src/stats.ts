@@ -342,6 +342,68 @@ export const SETTING_LABELS: Record<string, { label: string; unit?: string }> = 
   "rate-limit.anonymous-per-minute": { label: "requêtes par invité ou adresse et par minute" },
 };
 
+/** Orders "X.Y.Z" versions (anything else, "dev", after them, by name) */
+export function compareVersions(a: string, b: string): number {
+  const parse = (version: string) => (/^\d+\.\d+\.\d+$/.test(version) ? version.split(".").map(Number) : null);
+  const [left, right] = [parse(a), parse(b)];
+  if (!left || !right) return left ? -1 : right ? 1 : a.localeCompare(b);
+  for (let index = 0; index < 3; index++) {
+    if (left[index] !== right[index]) return left[index] - right[index];
+  }
+  return 0;
+}
+
+/** Versions drawn apart in the adoption chart; the others together */
+export const VERSIONS_DRAWN = 4;
+
+/**
+ * Each version's share of the devices per day ("version:" members), the versions most used on the last day with devices
+ * first, the others as "Autres"
+ */
+export function versionShares(metrics: MetricCount[], days: string[]): { label: string; values: number[] }[] {
+  const perDay = days.map((day) => metricGroups(metrics, "version:", day));
+  const last = [...perDay].reverse().find((groups) => groups.length > 0) ?? [];
+  const drawn = last.slice(0, VERSIONS_DRAWN).map((entry) => entry.name);
+  const share = (groups: { name: string; count: number }[], pick: (name: string) => boolean) => {
+    const total = sum(groups.map((entry) => entry.count));
+    return total > 0 ? sum(groups.filter((entry) => pick(entry.name)).map((entry) => entry.count)) / total : 0;
+  };
+  const series = drawn.map((version) => ({
+    label: version === "dev" ? "développement" : version,
+    values: perDay.map((groups) => share(groups, (name) => name === version)),
+  }));
+  const others = perDay.map((groups) => share(groups, (name) => !drawn.includes(name)));
+  return others.some((value) => value > 0) ? [...series, { label: "Autres", values: others }] : series;
+}
+
+/** A version of a platform on [day] ("release:android/0.14.0"), with the devices on an older version of that platform */
+export interface Release {
+  platform: string;
+  version: string;
+  count: number;
+  /** Devices of the platform on an older X.Y.Z version */
+  older: number;
+  /** Devices of the platform that day */
+  total: number;
+}
+
+export function releasesOf(metrics: MetricCount[], day: string): Release[] {
+  const releases = metricGroups(metrics, "release:", day).flatMap(({ name, count }) => {
+    const slash = name.indexOf("/");
+    return slash > 0 ? [{ platform: name.slice(0, slash), version: name.slice(slash + 1), count }] : [];
+  });
+  return releases
+    .map((release) => {
+      const same = releases.filter((other) => other.platform === release.platform);
+      return {
+        ...release,
+        older: sum(same.filter((other) => compareVersions(other.version, release.version) < 0).map((other) => other.count)),
+        total: sum(same.map((other) => other.count)),
+      };
+    })
+    .sort((a, b) => a.platform.localeCompare(b.platform) || compareVersions(b.version, a.version));
+}
+
 /** A setting's value in words, for its history; null is the configuration's */
 export function settingValueText(key: string, value: unknown): string {
   if (value === null || value === undefined) return "configuration";

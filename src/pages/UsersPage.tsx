@@ -4,6 +4,7 @@ import { usePeriod } from "../data";
 import { AccountsSections } from "./AccountsSections";
 import { AppTelemetry } from "./AppTelemetry";
 import { AudienceSections } from "./AudienceSections";
+import { VersionSections } from "./VersionSections";
 import styles from "./pages.module.css";
 
 /** Who uses the app and the sites, the accounts and their favorites, and what the app reports of its own use: counts only */
@@ -19,6 +20,7 @@ export default function UsersPage() {
         <Period days={days} onChange={setDays} />
       </div>
       <AudienceSections days={days} />
+      <VersionSections days={days} />
       <AppTelemetry days={days} />
       <AccountsSections days={days} />
     </>

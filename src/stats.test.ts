@@ -4,11 +4,13 @@ import {
   actionLabel,
   appErrors,
   availabilityOf,
+  compareVersions,
   failuresPerDay,
   forecastText,
   availabilityTone,
   logsOfTheDay,
   logsPerHour,
+  releasesOf,
   SECURITY_EVENT_THRESHOLD,
   securityTone,
   settingValueText,
@@ -26,6 +28,7 @@ import {
   siteName,
   siteTone,
   usageTone,
+  versionShares,
 } from "./stats";
 import * as fixtures from "./test/fixtures";
 
@@ -263,5 +266,42 @@ describe("settings' history", () => {
     expect(settingValueText("apps.notice", { fr: "Grève mardi" })).toBe("fr : « Grève mardi »");
     expect(settingValueText("quota.guest-share", 0.2)).toMatch(/^20\s%$/);
     expect(settingValueText("budget.user-journeys-per-day", 1500)).toMatch(/^1\s500$/);
+  });
+});
+
+describe("versions", () => {
+  it("orders X.Y.Z versions as numbers, the others after", () => {
+    expect(["0.10.0", "0.9.2", "dev", "1.0.0"].sort(compareVersions)).toEqual(["0.9.2", "0.10.0", "1.0.0", "dev"]);
+  });
+
+  it("gives each version's share of the devices per day", () => {
+    const shares = versionShares(
+      [
+        { day: "2026-12-03", metric: "version:0.5.0", count: 3 },
+        { day: "2026-12-03", metric: "version:0.4.0", count: 1 },
+        { day: "2026-12-04", metric: "version:0.5.0", count: 1 },
+      ],
+      ["2026-12-03", "2026-12-04"],
+    );
+    expect(shares).toEqual([
+      { label: "0.5.0", values: [0.75, 1] },
+      { label: "Autres", values: [0.25, 0] },
+    ]);
+  });
+
+  it("counts per platform the devices on an older version", () => {
+    const releases = releasesOf(
+      [
+        { day: "2026-12-04", metric: "release:android/0.5.0", count: 7 },
+        { day: "2026-12-04", metric: "release:android/0.4.0", count: 2 },
+        { day: "2026-12-04", metric: "release:web/0.5.0", count: 1 },
+      ],
+      "2026-12-04",
+    );
+    expect(releases.map(({ platform, version, older, total }) => [platform, version, older, total])).toEqual([
+      ["android", "0.5.0", 2, 9],
+      ["android", "0.4.0", 0, 9],
+      ["web", "0.5.0", 0, 1],
+    ]);
   });
 });
