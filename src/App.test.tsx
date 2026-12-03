@@ -208,6 +208,9 @@ describe("App", () => {
     expect(await within(prim).findByText("Coupé", { exact: false })).toBeTruthy();
     // Navitia answered half of its calls in the last hour
     expect(await within(prim).findAllByText("50 %")).toHaveLength(2);
+    // Navitia runs out before midnight at the last hour's pace
+    const quotas = screen.getByRole("region", { name: "Quotas du jour" });
+    expect(await within(quotas).findByText(/4\s000 par heure\), épuisé vers/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "Données" }));
     expect(await screen.findByText("Trafic interrompu entre Nanterre et La Défense")).toBeTruthy();
@@ -326,6 +329,17 @@ describe("App", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Envoyer une notification de test" }));
 
     expect(await screen.findByText(/Notification envoyée/)).toBeTruthy();
+  });
+
+  it("sends the summary of the day before now", async () => {
+    const backend = standardBackend();
+    backend.on("POST", "/api/admin/actions/daily-summary", { body: { text: "Utilisateurs : 42 comptes", pushed: true } });
+    localStorage.setItem("admin.refreshToken", "stored");
+    renderApp("/admin");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Envoyer le résumé d'hier maintenant" }));
+
+    expect(await screen.findByText("Résumé envoyé : Utilisateurs : 42 comptes")).toBeTruthy();
   });
 
   it("clears the server's log once confirmed", async () => {

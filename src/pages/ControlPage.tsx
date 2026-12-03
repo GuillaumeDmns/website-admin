@@ -30,6 +30,21 @@ function Notifications() {
   const alerts = useApi<Alerts>("/api/admin/alerts");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const summary = async () => {
+    setBusy(true);
+    try {
+      const result = await post<{ text: string; pushed: boolean }>("/api/admin/actions/daily-summary");
+      setMessage(
+        result.pushed
+          ? { ok: true, text: `Résumé envoyé : ${result.text}` }
+          : { ok: false, text: "ntfy n'a pas pris le résumé : voir le journal du serveur." },
+      );
+    } catch (error) {
+      setMessage({ ok: false, text: `Échec : ${error instanceof Error ? error.message : String(error)}` });
+    } finally {
+      setBusy(false);
+    }
+  };
   const test = async () => {
     setBusy(true);
     try {
@@ -58,6 +73,9 @@ function Notifications() {
                 <Button onClick={() => void test()} disabled={busy}>
                   Envoyer une notification de test
                 </Button>
+                <Button onClick={() => void summary()} disabled={busy}>
+                  Envoyer le résumé d'hier maintenant
+                </Button>
               </div>
               {message && (
                 <p role="status">
@@ -74,7 +92,8 @@ function Notifications() {
       </Load>
       <Note>
         Une alerte part quand un problème est vu deux minutes de suite, puis une fois résolu ; les alertes du serveur sont vérifiées chaque
-        minute, même sans page ouverte.
+        minute, même sans page ouverte. Chaque matin à 8 h, un résumé discret de la veille arrive aussi : utilisateurs, appels PRIM, erreurs
+        du serveur et de l'app, alertes.
       </Note>
     </Section>
   );

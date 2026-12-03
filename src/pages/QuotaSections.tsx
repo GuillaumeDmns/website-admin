@@ -1,15 +1,23 @@
-import type { PrimApi, Quotas, Status } from "../api/types";
+import type { Alerts, PrimApi, QuotaForecast, Quotas, Status } from "../api/types";
 import { BarChart } from "../components/charts";
-import { Load, Meter, Note, Section, Table } from "../components/ui";
+import { Load, Meter, Note, Section, StatusBadge, Table } from "../components/ui";
 import { useApi } from "../data";
 import { compact, longDay, number, percent, relative, shortDay } from "../format";
-import { API_LABELS, callsPerApi, callsPerFeature, dayRange, FEATURES, sum } from "../stats";
+import { API_LABELS, callsPerApi, callsPerFeature, dayRange, FEATURES, forecastText, sum } from "../stats";
 import styles from "./pages.module.css";
+
+function QuotaForecastLine({ forecast }: { forecast: QuotaForecast | undefined }) {
+  if (!forecast) return null;
+  const { text, tone } = forecastText(forecast);
+  return <p>{tone ? <StatusBadge tone={tone}>{text}</StatusBadge> : <span className={styles.muted}>{text}</span>}</p>;
+}
 
 /** PRIM calls: today against the quotas, then per day (what the app's use costs) */
 export function QuotaSections({ days }: { days: number }) {
   const status = useApi<Status>("/api/admin/status");
   const quotas = useApi<Quotas>(`/api/admin/stats/quotas?days=${days}`);
+  // The quotas' pace, measured by the server's alerts every minute
+  const alerts = useApi<Alerts>("/api/admin/alerts");
   const range = dayRange(days);
   const labels = range.map(shortDay);
 
@@ -37,6 +45,7 @@ export function QuotaSections({ days }: { days: number }) {
                       max={quota.guestLimit}
                       text={`${number(quota.guestUsed)} / ${number(quota.guestLimit)}`}
                     />
+                    <QuotaForecastLine forecast={alerts.data?.forecasts.find((forecast) => forecast.api === quota.api)} />
                     <p className={styles.muted}>
                       {quota.primUsed !== null && quota.primLimit !== null
                         ? `Selon PRIM : ${number(quota.primUsed)} / ${number(quota.primLimit)} (${relative(quota.primObservedAt)})`

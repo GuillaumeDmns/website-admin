@@ -10,13 +10,14 @@ import type {
   GtfsImport,
   PrimApi,
   QuotaDay,
+  QuotaForecast,
   SecurityEventKind,
   Severity,
   SiteCheck,
   Telemetry,
   TransportMode,
 } from "./api/types";
-import { addDays, parisDate } from "./format";
+import { addDays, number, parisDate, percent, time } from "./format";
 
 export const FEATURES: { feature: Feature; label: string }[] = [
   { feature: "DEPARTURES", label: "Départs" },
@@ -278,6 +279,22 @@ export function actionLabel(action: string): string {
   if (action.startsWith("setting-reset:"))
     return `Réglage ${SETTING_LABELS[action.slice(14)]?.label ?? action.slice(14)} rendu à la configuration`;
   return ACTION_LABELS[action] ?? action;
+}
+
+/** A quota's day at the pace of the last hour, in words; warn when it runs out before midnight */
+export function forecastText(forecast: QuotaForecast): { text: string; tone?: "warn" } {
+  if (forecast.perHour === null || forecast.projected === null) return { text: "Rythme mesuré après une demi-heure de service" };
+  if (forecast.exhaustedAt) {
+    return {
+      text: `Au rythme de la dernière heure (${number(forecast.perHour)} par heure), épuisé vers ${time(forecast.exhaustedAt)}`,
+      tone: "warn",
+    };
+  }
+  return {
+    text: `Au rythme de la dernière heure (${number(forecast.perHour)} par heure), environ ${number(forecast.projected)} d'ici minuit (${percent(
+      forecast.limit > 0 ? forecast.projected / forecast.limit : 0,
+    )})`,
+  };
 }
 
 /** The page that tells more about an alert of the server */

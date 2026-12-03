@@ -5,6 +5,7 @@ import {
   appErrors,
   availabilityOf,
   failuresPerDay,
+  forecastText,
   availabilityTone,
   logsOfTheDay,
   logsPerHour,
@@ -231,5 +232,23 @@ describe("journal", () => {
     expect(actionLabel("setting:apps.notice")).toBe("Réglage message des apps modifié");
     expect(actionLabel("setting-reset:quota.guest-share")).toBe("Réglage part des invités dans les quotas PRIM rendu à la configuration");
     expect(actionLabel("unknown")).toBe("unknown");
+  });
+});
+
+describe("quota forecast", () => {
+  const forecast = { api: "NAVITIA", used: 9_000, limit: 18_000, perHour: 1_000, projected: 15_000, exhaustedAt: null };
+
+  it("says the day at the last hour's pace", () => {
+    expect(forecastText(forecast)).toEqual({ text: expect.stringMatching(/1\s000 par heure\), environ 15\s000 d'ici minuit \(83,3\s%\)/) });
+  });
+
+  it("warns when the quota runs out before midnight", () => {
+    const result = forecastText({ ...forecast, exhaustedAt: "2026-12-04T17:30:00Z" });
+    expect(result.tone).toBe("warn");
+    expect(result.text).toMatch(/épuisé vers 18:30/);
+  });
+
+  it("waits for half an hour of measure", () => {
+    expect(forecastText({ ...forecast, perHour: null, projected: null }).text).toBe("Rythme mesuré après une demi-heure de service");
   });
 });
