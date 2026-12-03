@@ -1,8 +1,10 @@
 import { useState } from "react";
 
 import { post } from "../api/client";
-import type { ActionResult, Alerts } from "../api/types";
-import { Button, Load, Note, PageTitle, Section, StatusBadge } from "../components/ui";
+import type { ActionResult, Alerts, SettingChange } from "../api/types";
+import { Button, Load, Note, PageTitle, Section, StatusBadge, Table } from "../components/ui";
+import { dateTime } from "../format";
+import { SETTING_LABELS, settingValueText } from "../stats";
 import { useApi } from "../data";
 import { ActionSections } from "./ActionSections";
 import { SecuritySections } from "./SecuritySections";
@@ -20,10 +22,52 @@ export default function ControlPage() {
       <Notifications />
       <ActionSections />
       <Limits />
+      <SettingsHistory />
       <SecuritySections />
     </>
   );
 }
+
+/** The last changes of the settings, what each one replaced */
+function SettingsHistory() {
+  const history = useApi<SettingChange[]>("/api/admin/settings/history");
+  return (
+    <Section title="Historique des réglages" id="settings-history">
+      <Load resource={history} label="l'historique des réglages">
+        {(changes) =>
+          changes.length === 0 ? (
+            <p className={styles.muted}>Aucun réglage changé depuis l'administration.</p>
+          ) : (
+            <Table caption="Derniers changements, le plus récent d'abord">
+              <thead>
+                <tr>
+                  <th scope="col">Quand</th>
+                  <th scope="col">Réglage</th>
+                  <th scope="col">Avant</th>
+                  <th scope="col">Après</th>
+                </tr>
+              </thead>
+              <tbody>
+                {changes.slice(0, HISTORY_ROWS).map((change) => (
+                  <tr key={change.at + change.key}>
+                    <td>{dateTime(change.at)}</td>
+                    <td>{SETTING_LABELS[change.key]?.label ?? change.key}</td>
+                    <td className={styles.muted}>{settingValueText(change.key, change.before)}</td>
+                    <td>{settingValueText(change.key, change.after)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )
+        }
+      </Load>
+      <Note>« configuration » : la valeur du fichier de configuration du serveur. Gardé deux ans.</Note>
+    </Section>
+  );
+}
+
+/** Rows of the settings' history shown */
+const HISTORY_ROWS = 30;
 
 /** Alerts pushed to the phone (ntfy), and a test */
 function Notifications() {

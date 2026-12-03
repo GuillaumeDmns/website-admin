@@ -342,6 +342,20 @@ export const SETTING_LABELS: Record<string, { label: string; unit?: string }> = 
   "rate-limit.anonymous-per-minute": { label: "requêtes par invité ou adresse et par minute" },
 };
 
+/** A setting's value in words, for its history; null is the configuration's */
+export function settingValueText(key: string, value: unknown): string {
+  if (value === null || value === undefined) return "configuration";
+  if (key === "quota.guest-share" && typeof value === "number") return percent(value);
+  if (typeof value === "number") return number(value);
+  if (Array.isArray(value)) return value.length === 0 ? "aucune" : value.join(", ");
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).filter(([, text]) => typeof text === "string" && text.trim() !== "");
+    if (entries.length === 0) return "aucun";
+    return entries.map(([name, text]) => (key === "apps.notice" ? `${name} : « ${String(text)} »` : `${name} ${String(text)}`)).join(", ");
+  }
+  return String(value);
+}
+
 export interface AvailabilitySummary {
   checks: number;
   failures: number;

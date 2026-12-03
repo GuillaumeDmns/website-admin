@@ -22,6 +22,7 @@ function standardBackend(): FakeBackend {
   backend.on("GET", "/api/admin/stats/network", { body: fixtures.network() });
   backend.on("GET", "/api/admin/traffic", { body: fixtures.adminTraffic() });
   backend.on("GET", "/api/admin/alerts", { body: fixtures.alerts() });
+  backend.on("GET", "/api/admin/settings/history", { body: fixtures.settingsHistory() });
   backend.on("GET", "/api/admin/tasks", { body: fixtures.tasks() });
   backend.on("GET", "/api/admin/logs", { body: fixtures.logs() });
   backend.on("GET", "/api/admin/stats/availability", { body: fixtures.availability() });
@@ -329,6 +330,18 @@ describe("App", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Envoyer une notification de test" }));
 
     expect(await screen.findByText(/Notification envoyée/)).toBeTruthy();
+  });
+
+  it("shows what each change of a setting replaced", async () => {
+    standardBackend();
+    localStorage.setItem("admin.refreshToken", "stored");
+    renderApp("/admin");
+
+    const history = await screen.findByRole("region", { name: "Historique des réglages" });
+    const row = (await within(history).findByText("versions minimales")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("android 0.9.0")).toBeTruthy();
+    expect(within(row).getByText("android 0.14.0")).toBeTruthy();
+    expect(within(history).getByText("configuration")).toBeTruthy();
   });
 
   it("sends the summary of the day before now", async () => {

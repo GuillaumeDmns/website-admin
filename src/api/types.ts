@@ -421,6 +421,14 @@ export interface Setting {
   updatedAt: string | null;
 }
 
+/** GET /api/admin/settings/history: a change by an admin; null is the configuration's value */
+export interface SettingChange {
+  at: string;
+  key: string;
+  before: unknown;
+  after: unknown;
+}
+
 /** GET /api/admin/stats/telemetry: what the apps send, added up per day */
 export interface Telemetry {
   /** feature:<name>, error:<version>:<type>@<file:line>, timing:<measure>:<bucket> */

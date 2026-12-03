@@ -11,6 +11,7 @@ import {
   logsPerHour,
   SECURITY_EVENT_THRESHOLD,
   securityTone,
+  settingValueText,
   telemetryNames,
   telemetryPerDay,
   callsPerApi,
@@ -250,5 +251,17 @@ describe("quota forecast", () => {
 
   it("waits for half an hour of measure", () => {
     expect(forecastText({ ...forecast, perHour: null, projected: null }).text).toBe("Rythme mesuré après une demi-heure de service");
+  });
+});
+
+describe("settings' history", () => {
+  it("says each kind of value in words", () => {
+    expect(settingValueText("apps.min-versions", null)).toBe("configuration");
+    expect(settingValueText("apps.min-versions", { android: "0.14.0", web: "" })).toBe("android 0.14.0");
+    expect(settingValueText("apps.disabled-features", [])).toBe("aucune");
+    expect(settingValueText("apps.disabled-features", ["vehicles"])).toBe("vehicles");
+    expect(settingValueText("apps.notice", { fr: "Grève mardi" })).toBe("fr : « Grève mardi »");
+    expect(settingValueText("quota.guest-share", 0.2)).toMatch(/^20\s%$/);
+    expect(settingValueText("budget.user-journeys-per-day", 1500)).toMatch(/^1\s500$/);
   });
 });

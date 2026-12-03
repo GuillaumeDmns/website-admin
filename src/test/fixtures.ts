@@ -4,24 +4,25 @@ import type {
   Accounts,
   AdminTraffic,
   Alerts,
-  Availability,
-  Logs,
-  Realtime,
-  Setting,
-  TaskState,
-  Telemetry,
   ApiToken,
   ApiUsage,
   Audience,
+  Availability,
   Favorites,
   GtfsImport,
   LineTraffic,
+  Logs,
   Network,
   Quotas,
+  Realtime,
   Security,
+  Setting,
+  SettingChange,
   Sites,
   Status,
   SystemInfo,
+  TaskState,
+  Telemetry,
 } from "../api/types";
 
 /** An unsigned JWT with these claims (the page reads them, the backend checks them) */
@@ -319,6 +320,11 @@ export const alerts = (): Alerts => ({
     { api: "ESTIMATED_TIMETABLE", used: 600, limit: 1_350, perHour: null, projected: null, exhaustedAt: null },
   ],
 });
+
+export const settingsHistory = (): SettingChange[] => [
+  { at: minutesAgo(60), key: "apps.min-versions", before: { android: "0.9.0" }, after: { android: "0.14.0" } },
+  { at: minutesAgo(600), key: "quota.guest-share", before: null, after: 0.2 },
+];
 
 export const tasks = (): TaskState[] => [
   {
