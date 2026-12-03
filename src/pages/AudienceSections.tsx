@@ -33,6 +33,7 @@ export function AudienceSections({ days }: { days: number }) {
           const platforms = metricGroups(data.metrics, "platform:", today);
           const versions = metricGroups(data.metrics, "version:", today);
           const systems = metricGroups(data.metrics, "os:", today);
+          const devices = metricGroups(data.metrics, "device:", today);
           const average = (values: number[]) => oneDecimal(sum(values) / Math.max(1, values.length));
           return (
             <>
@@ -94,6 +95,18 @@ export function AudienceSections({ days }: { days: number }) {
                       <Note>Pas encore de système connu aujourd'hui : seules les versions récentes de l'app l'envoient.</Note>
                     ) : (
                       <HBars rows={systems.map((entry) => ({ key: entry.name, label: systemLabel(entry.name), value: entry.count }))} />
+                    )}
+                    {devices.length > 0 && (
+                      <>
+                        <h3>Types d'appareils aujourd'hui</h3>
+                        <HBars
+                          rows={devices.map((entry) => ({
+                            key: entry.name,
+                            label: DEVICE_LABELS[entry.name] ?? entry.name,
+                            value: entry.count,
+                          }))}
+                        />
+                      </>
                     )}
                   </div>
                 </div>
@@ -183,3 +196,5 @@ function systemLabel(name: string): string {
   if (rest.length === 0) return label;
   return /^\d/.test(rest[0]) ? `${label} ${rest.join("-")}` : `${label} (${rest.join("-")})`;
 }
+
+const DEVICE_LABELS: Record<string, string> = { phone: "Téléphone", tablet: "Tablette", desktop: "Ordinateur" };

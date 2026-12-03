@@ -216,6 +216,8 @@ export const audience = (): Audience => ({
     { day: today(), metric: "version:dev", count: 1 },
     { day: today(), metric: "os:android-16", count: 7 },
     { day: today(), metric: "os:web-firefox", count: 2 },
+    { day: today(), metric: "device:phone", count: 8 },
+    { day: today(), metric: "device:desktop", count: 1 },
     { day: today(), metric: "visitors:guillaumedamiens.com", count: 23 },
     { day: today(), metric: "visitors:app.guillaumedamiens.com", count: 5 },
   ],

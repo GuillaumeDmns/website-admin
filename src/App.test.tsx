@@ -162,6 +162,7 @@ describe("App", () => {
     expect(screen.getByText("Visiteurs de guillaumedamiens.com")).toBeTruthy();
     expect(screen.getAllByText("Android").length).toBeGreaterThan(0);
     expect(screen.getByText("Android 16")).toBeTruthy();
+    expect(screen.getByText("Téléphone")).toBeTruthy();
     expect(await screen.findByText("Châtelet")).toBeTruthy();
     expect(await screen.findByText("SocketException")).toBeTruthy();
     expect(screen.getByText("api_client.dart:120")).toBeTruthy();
