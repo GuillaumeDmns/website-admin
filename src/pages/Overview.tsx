@@ -144,15 +144,16 @@ function KeyFigures() {
         <Load resource={status} label="l'état du service">
           {(data) => {
             const used = sum(data.quotas.map((quota) => quota.used));
-            const tightest = data.quotas.reduce((worst, quota) => (quota.used / quota.limit > worst.used / worst.limit ? quota : worst));
+            // The share of its quota the most used API has used
+            const tightest = Math.max(0, ...data.quotas.map((quota) => (quota.limit > 0 ? quota.used / quota.limit : 0)));
             const perDay = quotas.data ? sumPerDay(quotas.data, days) : undefined;
             return (
               <>
                 <Kpi
                   label="Appels PRIM aujourd'hui"
                   value={compact(used)}
-                  detail={`quota le plus entamé : ${percent(tightest.used / tightest.limit)}`}
-                  tone={usageTone(tightest.used / tightest.limit) === "ok" ? undefined : usageTone(tightest.used / tightest.limit)}
+                  detail={`quota le plus entamé : ${percent(tightest)}`}
+                  tone={usageTone(tightest) === "ok" ? undefined : usageTone(tightest)}
                   to="/prim"
                   chart={perDay && <Sparkline values={perDay} label="Appels PRIM par jour sur 30 jours" />}
                 />

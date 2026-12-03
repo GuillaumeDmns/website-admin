@@ -136,6 +136,37 @@ describe("App", () => {
     expect(within(kpis).getByText("dont 1 interrompue")).toBeTruthy();
   });
 
+  it("holds without any quota, task, log or telemetry yet (a server just started)", async () => {
+    const backend = standardBackend();
+    backend.on("GET", "/api/admin/status", { body: { ...fixtures.status(), quotas: [], features: [], prim: [] } });
+    backend.on("GET", "/api/admin/tasks", { body: [] });
+    backend.on("GET", "/api/admin/logs", { body: { since: new Date().toISOString(), perHour: [], entries: [] } });
+    backend.on("GET", "/api/admin/stats/availability", { body: { hours: [] } });
+    backend.on("GET", "/api/admin/stats/telemetry", { body: { metrics: [] } });
+    backend.on("GET", "/api/admin/traffic", { body: { snapshotAt: null, lines: [] } });
+    backend.on("GET", "/api/admin/alerts", { body: { ...fixtures.alerts(), alerts: [], history: [], notifies: false } });
+    localStorage.setItem("admin.refreshToken", "stored");
+
+    renderApp();
+    const kpis = await screen.findByRole("region", { name: "Chiffres clés" });
+    expect(await within(kpis).findByText("quota le plus entamé : 0 %")).toBeTruthy();
+    expect(within(kpis).getByText("info trafic pas encore relevée")).toBeTruthy();
+    expect(screen.getByText("Rien à signaler")).toBeTruthy();
+    expect(screen.getByText("Pas envoyées sur le téléphone")).toBeTruthy();
+
+    for (const [link, text] of [
+      ["Utilisateurs", /Rien reçu sur la période/],
+      ["Serveur", /Ni erreur ni avertissement/],
+    ] as const) {
+      fireEvent.click(screen.getByRole("link", { name: link }));
+      expect(await screen.findByText(text)).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole("link", { name: "PRIM & API" }));
+    expect(await screen.findByRole("heading", { name: "Disponibilité de PRIM" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Données" }));
+    expect(await screen.findByText(/Pas encore relevée/)).toBeTruthy();
+  });
+
   it("never asks PRIM for the traffic", async () => {
     const backend = standardBackend();
     localStorage.setItem("admin.refreshToken", "stored");
