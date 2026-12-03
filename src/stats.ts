@@ -267,6 +267,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "sessions-cleanup": "Purger les sessions",
   "logs-clear": "Effacer le journal du serveur",
   "alerts-test": "Notification de test",
+  "alert-mute": "Alerte mise en sourdine",
+  "alert-unmute": "Sourdine levée",
+  "daily-summary": "Résumé du matin envoyé",
 };
 
 /** An action of the journal: a setting's key after "setting:" or "setting-reset:" */
@@ -288,6 +291,7 @@ export const ALERT_PAGES: Record<AlertKind, string> = {
   security: "/admin#security",
   task: "/server#tasks",
   logs: "/server#logs",
+  app: "/users#app-errors",
 };
 
 /** The server's background tasks (TaskJournal), what they do and how often */
@@ -302,6 +306,7 @@ export const TASKS: Record<string, { label: string; schedule: string }> = {
   "sessions-cleanup": { label: "Purge des sessions", schedule: "chaque nuit à 4 h" },
   "sites-check": { label: "Vérification des sites", schedule: "chaque minute" },
   alerts: { label: "Alertes", schedule: "chaque minute" },
+  "daily-summary": { label: "Résumé du matin", schedule: "chaque jour à 8 h" },
 };
 
 /** The settings an admin changes without a deployment (website-back's Settings) */

@@ -299,7 +299,25 @@ export interface Sessions {
 }
 
 /** GET /api/admin/alerts: what needs a look, worked out by the server every minute */
-export type AlertKind = "gtfs" | "prim" | "quota" | "site" | "certificate" | "machine" | "security" | "task" | "logs";
+export type AlertKind = "gtfs" | "prim" | "quota" | "site" | "certificate" | "machine" | "security" | "task" | "logs" | "app";
+
+/** An alert an admin muted: not pushed to the phone until [until], or until resolved when null */
+export interface AlertMute {
+  id: string;
+  at: string;
+  until: string | null;
+}
+
+/** A quota's day at the pace of the last hour (null until measured for 30 min) */
+export interface QuotaForecast {
+  api: string;
+  used: number;
+  limit: number;
+  perHour: number | null;
+  projected: number | null;
+  /** Before midnight only */
+  exhaustedAt: string | null;
+}
 
 export interface ServerAlert {
   /** Stable from check to check ("site-down:https://…") */
@@ -308,6 +326,7 @@ export interface ServerAlert {
   tone: "warn" | "bad";
   text: string;
   since: string;
+  mute: AlertMute | null;
 }
 
 export interface AlertEvent {
@@ -326,6 +345,8 @@ export interface Alerts {
   history: AlertEvent[];
   /** ntfy is set up */
   notifies: boolean;
+  mutes: AlertMute[];
+  forecasts: QuotaForecast[];
 }
 
 /** GET /api/admin/tasks: the background tasks since the server started */

@@ -283,8 +283,22 @@ const hourOf = (hoursAgo: number) => new Date(Math.floor(Date.now() / 3_600_000)
 export const alerts = (): Alerts => ({
   checkedAt: minutesAgo(0),
   alerts: [
-    { id: "prim-open:NAVITIA", kind: "prim", tone: "bad", text: "Calculateur (Navitia) ne répond plus : 503", since: minutesAgo(12) },
-    { id: "security:JWT_REFUSED", kind: "security", tone: "warn", text: "Jeton d'accès falsifié : 27 aujourd'hui", since: minutesAgo(90) },
+    {
+      id: "prim-open:NAVITIA",
+      kind: "prim",
+      tone: "bad",
+      text: "Calculateur (Navitia) ne répond plus : 503",
+      since: minutesAgo(12),
+      mute: null,
+    },
+    {
+      id: "security:JWT_REFUSED",
+      kind: "security",
+      tone: "warn",
+      text: "Jeton d'accès falsifié : 27 aujourd'hui",
+      since: minutesAgo(90),
+      mute: { id: "security:JWT_REFUSED", at: minutesAgo(30), until: null },
+    },
   ],
   raised: ["prim-open:NAVITIA"],
   history: [
@@ -298,6 +312,12 @@ export const alerts = (): Alerts => ({
     },
   ],
   notifies: true,
+  mutes: [{ id: "security:JWT_REFUSED", at: minutesAgo(30), until: null }],
+  forecasts: [
+    { api: "STOP_MONITORING", used: 120_000, limit: 900_000, perHour: 9_000, projected: 210_000, exhaustedAt: null },
+    { api: "NAVITIA", used: 9_000, limit: 18_000, perHour: 4_000, projected: 30_000, exhaustedAt: minutesAgo(-130) },
+    { api: "ESTIMATED_TIMETABLE", used: 600, limit: 1_350, perHour: null, projected: null, exhaustedAt: null },
+  ],
 });
 
 export const tasks = (): TaskState[] => [

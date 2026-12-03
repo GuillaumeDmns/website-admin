@@ -293,3 +293,45 @@
   white-space: nowrap;
   color: var(--ink);
 }
+
+/* An alert's mute: a discreet line of text buttons after it */
+.mute {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  align-items: baseline;
+  margin-left: 0.6rem;
+  font-size: 0.9em;
+}
+
+.mute details {
+  display: inline;
+}
+
+.mute summary {
+  display: inline;
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.muteChoices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-left: 0.6rem;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkButton:disabled {
+  color: var(--ink-soft);
+  cursor: default;
+}

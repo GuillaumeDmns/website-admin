@@ -1,6 +1,21 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import type { Accounts, AdminTraffic, Alerts, Audience, Logs, Quotas, Sites, Status, SystemInfo, Telemetry } from "../api/types";
+import { post } from "../api/client";
+
+import type {
+  Accounts,
+  AdminTraffic,
+  Alerts,
+  Audience,
+  Logs,
+  Quotas,
+  ServerAlert,
+  Sites,
+  Status,
+  SystemInfo,
+  Telemetry,
+} from "../api/types";
 import { Sparkline } from "../components/charts";
 import { Grid, Kpi, Load, Note, PageTitle, Section, StatusBadge } from "../components/ui";
 import { useApi } from "../data";
@@ -20,6 +35,68 @@ import {
   usageTone,
 } from "../stats";
 import styles from "./pages.module.css";
+
+/** Mutes offered for an alert: hours, null until resolved */
+const MUTES: { hours: number | null; label: string }[] = [
+  { hours: 1, label: "1 h" },
+  { hours: 24, label: "1 jour" },
+  { hours: null, label: "jusqu'à sa résolution" },
+];
+
+/** Mutes an alert (no notification on the phone meanwhile), or pushes it again */
+function MuteControl({ alert, onChange }: { alert: ServerAlert; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const act = async (path: string, body: unknown) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await post(path, body);
+      onChange();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className={styles.mute}>
+      {alert.mute ? (
+        <>
+          <span className={styles.muted}>
+            en sourdine {alert.mute.until ? `jusqu'à ${dateTime(alert.mute.until)}` : "jusqu'à sa résolution"}
+          </span>{" "}
+          <button
+            type="button"
+            className={styles.linkButton}
+            disabled={busy}
+            onClick={() => void act("/api/admin/actions/alert-unmute", { id: alert.id })}
+          >
+            Réactiver
+          </button>
+        </>
+      ) : (
+        <details>
+          <summary>Sourdine</summary>
+          <span className={styles.muteChoices} aria-label={`Mettre en sourdine : ${alert.text}`}>
+            {MUTES.map((mute) => (
+              <button
+                key={mute.label}
+                type="button"
+                className={styles.linkButton}
+                disabled={busy}
+                onClick={() => void act("/api/admin/actions/alert-mute", { id: alert.id, hours: mute.hours })}
+              >
+                {mute.label}
+              </button>
+            ))}
+          </span>
+        </details>
+      )}
+      {error && <StatusBadge tone="bad">{error}</StatusBadge>}
+    </span>
+  );
+}
 
 /** Events of the alerts' history shown */
 const HISTORY = 8;
@@ -54,9 +131,10 @@ export default function Overview() {
                   {data.alerts.map((alert) => (
                     <li key={alert.id}>
                       <StatusBadge tone={alert.tone}>
-                        <Link to={ALERT_PAGES[alert.kind]}>{alert.text}</Link>
+                        <Link to={ALERT_PAGES[alert.kind] ?? "/"}>{alert.text}</Link>
                       </StatusBadge>{" "}
                       <span className={styles.muted}>{relative(alert.since)}</span>
+                      {data.notifies && <MuteControl alert={alert} onChange={alerts.reload} />}
                     </li>
                   ))}
                 </ul>
@@ -79,7 +157,10 @@ export default function Overview() {
             </>
           )}
         </Load>
-        <Note>Vérifié par le serveur chaque minute ; une alerte n'est envoyée qu'une fois vue deux minutes de suite.</Note>
+        <Note>
+          Vérifié par le serveur chaque minute ; une alerte n'est envoyée qu'une fois vue deux minutes de suite. Une alerte en sourdine
+          reste listée mais n'arrive plus sur le téléphone.
+        </Note>
       </Section>
 
       <KeyFigures />

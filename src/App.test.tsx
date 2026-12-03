@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { createMemoryRouter } from "react-router-dom";
 
 import App from "./App";
@@ -288,6 +288,33 @@ describe("App", () => {
     fireEvent.change(within(versions).getByLabelText("iOS"), { target: { value: "1.2" } });
 
     expect((within(versions).getByRole("button", { name: "Enregistrer" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("mutes an alert for a while, and pushes a muted one again", async () => {
+    const backend = standardBackend();
+    backend.on("POST", "/api/admin/actions/alert-mute", { body: fixtures.alerts() });
+    backend.on("POST", "/api/admin/actions/alert-unmute", { body: fixtures.alerts() });
+    localStorage.setItem("admin.refreshToken", "stored");
+    renderApp();
+
+    const alerts = await screen.findByRole("region", { name: "À surveiller" });
+    // Muted until resolved: still listed
+    expect(await within(alerts).findByText("en sourdine jusqu'à sa résolution")).toBeTruthy();
+    const choices = within(alerts).getByLabelText("Mettre en sourdine : Calculateur (Navitia) ne répond plus : 503");
+    fireEvent.click(within(choices).getByRole("button", { name: "1 jour" }));
+    await waitFor(() =>
+      expect(backend.requests.find((request) => request.path === "/api/admin/actions/alert-mute")?.body).toEqual({
+        id: "prim-open:NAVITIA",
+        hours: 24,
+      }),
+    );
+
+    fireEvent.click(within(alerts).getByRole("button", { name: "Réactiver" }));
+    await waitFor(() =>
+      expect(backend.requests.find((request) => request.path === "/api/admin/actions/alert-unmute")?.body).toEqual({
+        id: "security:JWT_REFUSED",
+      }),
+    );
   });
 
   it("sends a test notification", async () => {
