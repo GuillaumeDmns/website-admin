@@ -50,6 +50,8 @@ function renderApp(path = "/") {
 
 /** Google's script, already there: the button's callback is kept to sign in */
 function fakeGoogle() {
+  // A browser's, which jsdom lacks: the page picks the button's theme with it
+  window.matchMedia ??= ((query: string) => ({ matches: false, media: query })) as unknown as typeof window.matchMedia;
   const google = { callback: undefined as undefined | ((response: { credential: string }) => void) };
   window.google = {
     accounts: {
@@ -64,6 +66,13 @@ function fakeGoogle() {
     },
   };
   return google;
+}
+
+/** Signs in through Google's button once the page has set it up: its callback comes after the page's first render */
+async function signInWithGoogleButton(google: ReturnType<typeof fakeGoogle>) {
+  await waitFor(() => expect(google.callback).toBeDefined());
+  expect(screen.queryByText("La connexion Google ne se charge pas (bloqueur de contenu ?).")).toBeNull();
+  await act(async () => google.callback?.({ credential: "google-id-token" }));
 }
 
 describe("App", () => {
@@ -94,7 +103,7 @@ describe("App", () => {
     renderApp();
     await screen.findByRole("heading", { name: "Administration" });
 
-    await act(async () => google.callback?.({ credential: "google-id-token" }));
+    await signInWithGoogleButton(google);
 
     expect(await screen.findByText("Ce compte Google n'est pas administrateur.")).toBeTruthy();
     expect(backend.requests.some((request) => request.method === "POST" && request.path === "/api/logout")).toBe(true);
@@ -108,7 +117,7 @@ describe("App", () => {
     renderApp();
     await screen.findByRole("heading", { name: "Administration" });
 
-    await act(async () => google.callback?.({ credential: "google-id-token" }));
+    await signInWithGoogleButton(google);
 
     expect(await screen.findByRole("heading", { name: "Vue d'ensemble" })).toBeTruthy();
     expect(localStorage.getItem("admin.refreshToken")).toBe("admin-refresh");
