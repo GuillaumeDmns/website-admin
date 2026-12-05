@@ -1,15 +1,13 @@
 import type { Accounts, Favorites } from "../api/types";
 import { BarChart, HBars, LineChart } from "../components/charts";
-import { Period } from "../components/Period";
-import { Grid, Kpi, LineBadge, Load, Note, PageTitle, Section } from "../components/ui";
-import { useApi, usePeriod } from "../data";
+import { Grid, Kpi, LineBadge, Load, Note, Section } from "../components/ui";
+import { useApi } from "../data";
 import { number, oneDecimal, percent, shortDay } from "../format";
 import { cumulative, dayRange, FAVORITE_KINDS, FAVORITES_PER_ACCOUNT, fillDays, LAST_SIGN_INS, sum } from "../stats";
 import styles from "./pages.module.css";
 
 /** Accounts and their favorites, counted only: nobody is named, no position is shown */
-export default function AccountsPage() {
-  const [days, setDays] = usePeriod(90);
+export function AccountsSections({ days }: { days: number }) {
   const accounts = useApi<Accounts>(`/api/admin/stats/accounts?days=${days}`);
   const favorites = useApi<Favorites>(`/api/admin/stats/favorites?days=${days}`);
   const range = dayRange(days);
@@ -18,12 +16,7 @@ export default function AccountsPage() {
 
   return (
     <>
-      <PageTitle title="Comptes">
-        Les comptes Google de l'application et ce qu'ils enregistrent, en nombres seulement : aucune personne, aucun domicile ni lieu
-        n'apparaît ici. Les invités ne sont pas des comptes (rien n'est gardé d'eux).
-      </PageTitle>
-
-      <Section title="Comptes" id="accounts" aside={<Period days={days} onChange={setDays} />}>
+      <Section title="Comptes" id="accounts">
         <Load resource={accounts} label="des comptes">
           {({ counts, signUps, activePerDay, lastSignIns, favoritesPerAccount }) => {
             const newPerDay = fillDays(signUps, range);

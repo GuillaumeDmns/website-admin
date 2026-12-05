@@ -2,14 +2,11 @@ import { useEffect, useState } from "react";
 
 import { ApiError, post } from "../api/client";
 import type { ActionResult, AdminActionEntry, CircuitStatus, GtfsImport, Security } from "../api/types";
-import { Button, Load, Note, PageTitle, Section, StatusBadge } from "../components/ui";
+import { Button, Load, Note, Section, StatusBadge } from "../components/ui";
 import { useApi, useRefresh } from "../data";
 import { dateTime, duration, number, relative, time } from "../format";
-import { ACTION_LABELS, importSeconds } from "../stats";
+import { actionLabel, importSeconds } from "../stats";
 import styles from "./pages.module.css";
-
-/** The journal this browser kept before the server's (dropped) */
-const FORMER_JOURNAL_KEY = "admin.journal";
 
 interface Entry {
   at: string;
@@ -96,13 +93,14 @@ const actions: Action[] = [
 ];
 
 function journalText(entry: AdminActionEntry): string {
-  const label = ACTION_LABELS[entry.action] ?? entry.action;
+  const label = actionLabel(entry.action);
   if (entry.error === "AlreadyRunning") return `${label} : un import était déjà en cours`;
   if (entry.error) return `${label} : échec (${entry.error})`;
   return entry.count === null ? label : `${label} : ${number(entry.count)}`;
 }
 
-export default function Actions() {
+/** Run now what the server does by itself, after a confirmation; the server's journal of admin actions */
+export function ActionSections() {
   const { refreshNow } = useRefresh();
   const [confirming, setConfirming] = useState<string | null>(null);
   const [running, setRunning] = useState<string | null>(null);
@@ -111,14 +109,6 @@ export default function Actions() {
   const imports = useApi<GtfsImport[]>("/api/gtfs/imports?limit=1");
   const gtfsImport = imports.data?.[0] ?? null;
   const reloadImports = imports.reload;
-
-  useEffect(() => {
-    try {
-      localStorage.removeItem(FORMER_JOURNAL_KEY);
-    } catch {
-      // Nothing kept
-    }
-  }, []);
 
   // The last import, followed every 5 s while it runs
   useEffect(() => {
@@ -149,11 +139,7 @@ export default function Actions() {
 
   return (
     <>
-      <PageTitle title="Actions">
-        Ce que le serveur fait de lui-même, à lancer tout de suite. Chaque action demande une confirmation.
-      </PageTitle>
-
-      <Section title="Lancer" id="run">
+      <Section title="Actions" id="actions">
         <ul className={styles.actions}>
           {actions.map((action) => {
             const result = results[action.id];

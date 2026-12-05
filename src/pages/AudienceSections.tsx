@@ -1,15 +1,13 @@
 import type { Audience } from "../api/types";
 import { BarChart, HBars, LineChart } from "../components/charts";
-import { Period } from "../components/Period";
-import { Grid, Kpi, Load, Note, PageTitle, Section, Table } from "../components/ui";
-import { useApi, usePeriod } from "../data";
+import { Grid, Kpi, Load, Note, Section, Table } from "../components/ui";
+import { useApi } from "../data";
 import { number, oneDecimal, parisDate, relative, shortDay } from "../format";
 import { dayRange, metricGroups, metricPerDay, PLATFORM_LABELS, sites, sum } from "../stats";
 import styles from "./pages.module.css";
 
 /** Who uses the app and the sites, day by day: counts only, from the backend's usage statistics */
-export default function AudiencePage() {
-  const [days, setDays] = usePeriod(30);
+export function AudienceSections({ days }: { days: number }) {
   const audience = useApi<Audience>(`/api/admin/stats/audience?days=${days}`);
   const range = dayRange(days);
   const labels = range.map(shortDay);
@@ -17,11 +15,6 @@ export default function AudiencePage() {
 
   return (
     <>
-      <PageTitle title="Audience">
-        Combien de personnes utilisent l'app et visitent les sites, chaque jour. Que des comptages : chaque appareil ou visiteur est compté
-        une fois par jour par une empreinte qui change chaque jour et disparaît le lendemain.
-      </PageTitle>
-
       <Load resource={audience} label="l'audience">
         {(data) => {
           const accounts = metricPerDay(data.metrics, "active:account", range);
@@ -38,11 +31,12 @@ export default function AudiencePage() {
             ),
           }));
           const platforms = metricGroups(data.metrics, "platform:", today);
-          const versions = metricGroups(data.metrics, "version:", today);
+          const systems = metricGroups(data.metrics, "os:", today);
+          const devices = metricGroups(data.metrics, "device:", today);
           const average = (values: number[]) => oneDecimal(sum(values) / Math.max(1, values.length));
           return (
             <>
-              <Section title="Aujourd'hui" id="today" aside={<Period days={days} onChange={setDays} />}>
+              <Section title="Audience du jour" id="today">
                 <Grid>
                   <Kpi label="Comptes actifs" value={number(accounts.at(-1) ?? 0)} detail={`${average(accounts)} par jour en moyenne`} />
                   <Kpi label="Appareils invités" value={number(guests.at(-1) ?? 0)} detail={`${average(guests)} par jour en moyenne`} />
@@ -57,7 +51,7 @@ export default function AudiencePage() {
                 </Grid>
               </Section>
 
-              <Section title="L'app" id="app">
+              <Section title="Appareils" id="devices">
                 <div className={styles.columns}>
                   <div className={styles.block}>
                     <h3>Utilisateurs par jour</h3>
@@ -83,24 +77,29 @@ export default function AudiencePage() {
                         }))}
                       />
                     )}
-                    <h3>Versions en circulation aujourd'hui</h3>
-                    {versions.length === 0 ? (
-                      <Note>Pas encore d'appareil aujourd'hui.</Note>
+                    <h3>Systèmes aujourd'hui</h3>
+                    {systems.length === 0 ? (
+                      <Note>Pas encore de système connu aujourd'hui : seules les versions récentes de l'app l'envoient.</Note>
                     ) : (
-                      <HBars
-                        rows={versions.map((entry) => ({
-                          key: entry.name,
-                          label: entry.name === "dev" ? "développement" : entry.name,
-                          value: entry.count,
-                        }))}
-                      />
+                      <HBars rows={systems.map((entry) => ({ key: entry.name, label: systemLabel(entry.name), value: entry.count }))} />
+                    )}
+                    {devices.length > 0 && (
+                      <>
+                        <h3>Types d'appareils aujourd'hui</h3>
+                        <HBars
+                          rows={devices.map((entry) => ({
+                            key: entry.name,
+                            label: DEVICE_LABELS[entry.name] ?? entry.name,
+                            value: entry.count,
+                          }))}
+                        />
+                      </>
                     )}
                   </div>
                 </div>
                 <Note>
                   Appareils comptés une fois par jour, qu'ils fassent une requête ou mille ; les jours ne s'additionnent pas (un même
-                  appareil revient d'un jour sur l'autre). Plateformes et versions : envoyées par les versions de l'app qui suivent celle-ci
-                  (0.4.0).
+                  appareil revient d'un jour sur l'autre). Plateformes : envoyées par les versions de l'app qui suivent celle-ci (0.4.0).
                 </Note>
               </Section>
 
@@ -175,3 +174,13 @@ export default function AudiencePage() {
     </>
   );
 }
+
+/** "android-16" → "Android 16", "web-chrome" → "Web (chrome)" */
+function systemLabel(name: string): string {
+  const [platform, ...rest] = name.split("-");
+  const label = PLATFORM_LABELS[platform] ?? platform;
+  if (rest.length === 0) return label;
+  return /^\d/.test(rest[0]) ? `${label} ${rest.join("-")}` : `${label} (${rest.join("-")})`;
+}
+
+const DEVICE_LABELS: Record<string, string> = { phone: "Téléphone", tablet: "Tablette", desktop: "Ordinateur" };

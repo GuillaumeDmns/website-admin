@@ -1,6 +1,6 @@
-import type { GtfsImport, LineTraffic, Network, Status } from "../api/types";
+import type { AdminTraffic, GtfsImport, Network } from "../api/types";
 import { BarChart, HBars } from "../components/charts";
-import { Grid, Kpi, LineBadge, Load, Note, PageTitle, Section, StatusBadge, Table } from "../components/ui";
+import { Grid, Kpi, LineBadge, Load, Note, Section, StatusBadge, Table } from "../components/ui";
 import { useApi } from "../data";
 import {
   bytes,
@@ -23,19 +23,13 @@ const IMPORT_TONES: Record<GtfsImport["status"], Tone> = { SUCCESS: "ok", RUNNIN
 const IMPORT_LABELS: Record<GtfsImport["status"], string> = { SUCCESS: "Réussi", RUNNING: "En cours", FAILED: "Échoué" };
 
 /** The GTFS in use and its imports, the traffic now, the database */
-export default function NetworkPage() {
+export function NetworkSections() {
   const network = useApi<Network>("/api/admin/stats/network");
   const imports = useApi<GtfsImport[]>("/api/gtfs/imports?limit=30");
-  const status = useApi<Status>("/api/admin/status");
-  const traffic = useApi<LineTraffic[]>("/api/v2/traffic");
+  const traffic = useApi<AdminTraffic>("/api/admin/traffic");
 
   return (
     <>
-      <PageTitle title="Réseau">
-        Le GTFS d'Île-de-France Mobilités en service (importé quand IDFM en publie un nouveau, vérifié tous les quarts d'heure), l'info
-        trafic du moment et la base de données.
-      </PageTitle>
-
       <Section title="GTFS" id="gtfs">
         <Load resource={network} label="du réseau">
           {(data) => {
@@ -159,14 +153,10 @@ export default function NetworkPage() {
       <Section
         title="Info trafic"
         id="traffic"
-        aside={
-          status.data
-            ? `Relevée ${relative(status.data.trafficSnapshotAt)}, ascenseurs ${relative(status.data.elevatorsSnapshotAt)}`
-            : undefined
-        }
+        aside={traffic.data ? (traffic.data.snapshotAt ? `Relevée ${relative(traffic.data.snapshotAt)}` : "Pas encore relevée") : undefined}
       >
         <Load resource={traffic} label="l'info trafic">
-          {(lines) => {
+          {({ lines }) => {
             const disrupted = lines.filter((line) => line.severity !== null);
             const count = (severity: string) => disrupted.filter((line) => line.severity === severity).length;
             const perMode = MODES.map((mode) => ({
@@ -234,8 +224,7 @@ export default function NetworkPage() {
           }}
         </Load>
         <Note>
-          Une lecture de cette page peut coûter un appel disruptions_bulk si l'info trafic a plus de 3 minutes (partagée avec
-          l'application).
+          Celle que reçoivent les apps, relue au plus toutes les 3 minutes quand elles la demandent : la lire ici ne coûte aucun appel PRIM.
         </Note>
       </Section>
 

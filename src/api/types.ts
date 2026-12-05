@@ -144,18 +144,12 @@ export interface SystemInfo {
   startedAt: string;
   uptimeSeconds: number;
   processors: number;
-  processCpu: number | null;
   systemCpu: number | null;
   loadAverage: number | null;
   heapUsed: number;
   heapMax: number;
-  nonHeapUsed: number;
   memoryTotal: number | null;
   memoryFree: number | null;
-  threads: number;
-  peakThreads: number;
-  gcCount: number;
-  gcMillis: number;
   diskFree: number;
   diskTotal: number;
 }
@@ -302,4 +296,141 @@ export interface NewApiToken {
 
 export interface Sessions {
   active: number;
+}
+
+/** GET /api/admin/alerts: what needs a look, worked out by the server every minute */
+export type AlertKind = "gtfs" | "prim" | "quota" | "site" | "certificate" | "machine" | "security" | "task" | "logs" | "app";
+
+/** An alert an admin muted: not pushed to the phone until [until], or until resolved when null */
+export interface AlertMute {
+  id: string;
+  at: string;
+  until: string | null;
+}
+
+/** A quota's day at the pace of the last hour (null until measured for 30 min) */
+export interface QuotaForecast {
+  api: string;
+  used: number;
+  limit: number;
+  perHour: number | null;
+  projected: number | null;
+  /** Before midnight only */
+  exhaustedAt: string | null;
+}
+
+export interface ServerAlert {
+  /** Stable from check to check ("site-down:https://…") */
+  id: string;
+  kind: AlertKind;
+  tone: "warn" | "bad";
+  text: string;
+  since: string;
+  mute: AlertMute | null;
+}
+
+export interface AlertEvent {
+  at: string;
+  id: string;
+  tone: "warn" | "bad";
+  text: string;
+  resolved: boolean;
+}
+
+export interface Alerts {
+  checkedAt: string;
+  alerts: ServerAlert[];
+  /** Found at two checks in a row, pushed to ntfy */
+  raised: string[];
+  history: AlertEvent[];
+  /** ntfy is set up */
+  notifies: boolean;
+  mutes: AlertMute[];
+  forecasts: QuotaForecast[];
+}
+
+/** GET /api/admin/tasks: the background tasks since the server started */
+export interface TaskState {
+  task: string;
+  runs: number;
+  failures: number;
+  lastStart: string | null;
+  lastMillis: number | null;
+  running: boolean;
+  lastSuccess: string | null;
+  lastFailure: string | null;
+  lastError: string | null;
+}
+
+/** GET /api/admin/logs: warnings and errors logged, grouped */
+export interface LogEntry {
+  level: "WARN" | "ERROR";
+  logger: string;
+  /** The message before its arguments */
+  pattern: string;
+  /** The last one, arguments put in */
+  message: string;
+  exception: string | null;
+  /** First line of the server's own code ("ApiQuotaStore.save:72") */
+  where: string | null;
+  count: number;
+  first: string;
+  last: string;
+}
+
+export interface Logs {
+  since: string;
+  perHour: { hour: string; warnings: number; errors: number }[];
+  entries: LogEntry[];
+}
+
+/** GET /api/admin/stats/availability: per hour and target ("site:<url>", "prim:<API>") */
+export interface AvailabilityHour {
+  hour: string;
+  target: string;
+  checks: number;
+  failures: number;
+  totalMillis: number;
+  maxMillis: number;
+}
+
+export interface Availability {
+  hours: AvailabilityHour[];
+}
+
+/** GET /api/admin/traffic: the traffic as last fetched for the apps, never fetching it */
+export interface AdminTraffic {
+  snapshotAt: string | null;
+  lines: LineTraffic[];
+}
+
+/** GET /api/admin/realtime */
+export interface Realtime {
+  vehicles: { enabled: boolean; snapshotAt: string | null; lines: number; attemptedAt: string | null; usable: boolean };
+  pacing: { watchedLines: number; linesAlone: number; earned: number; used: number; limit: number; networkSeconds: number };
+  trafficSnapshotAt: string | null;
+  elevatorsSnapshotAt: string | null;
+}
+
+/** GET /api/admin/settings: what an admin changes without a deployment */
+export interface Setting {
+  key: string;
+  value: unknown;
+  defaultValue: unknown;
+  /** When an admin set it, null when it has the configuration's value */
+  updatedAt: string | null;
+}
+
+/** GET /api/admin/settings/history: a change by an admin; null is the configuration's value */
+export interface SettingChange {
+  at: string;
+  key: string;
+  before: unknown;
+  after: unknown;
+}
+
+/** GET /api/admin/stats/telemetry: what the apps send, added up per day */
+export interface Telemetry {
+  /** feature:<name>, error:<version>:<type>@<file:line>, timing:<measure>:<bucket> */
+  metrics: { day: string; metric: string; count: number }[];
 }

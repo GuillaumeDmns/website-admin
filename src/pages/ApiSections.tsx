@@ -1,27 +1,82 @@
 import type { ApiUsage, Caller } from "../api/types";
 import { BarChart } from "../components/charts";
-import { Period } from "../components/Period";
-import { Grid, Kpi, Load, Note, PageTitle, Section, Table } from "../components/ui";
-import { useApi, usePeriod } from "../data";
+import { Grid, Kpi, Load, Note, Section, StatusBadge, Table } from "../components/ui";
+import { useApi } from "../data";
 import { compact, number, percent, shortDay, time } from "../format";
-import { CALLER_LABELS, dayRange, parisDayOf, sum } from "../stats";
+import { CALLER_LABELS, dayRange, parisDayOf, SLOW_MIN_REQUESTS, slowestRoutes, type SlowRoute, sum } from "../stats";
 import styles from "./pages.module.css";
 
 const CALLERS: Caller[] = ["ACCOUNT", "GUEST", "ANONYMOUS"];
 
+/** Days the server keeps (AdminStatsService.MAX_DAYS) */
+const MAX_DAYS = 366;
+
+/** The slowest routes, against the period before: a route much slower than before is a regression to look at */
+function SlowRoutes({ routes, compared }: { routes: SlowRoute[]; compared: boolean }) {
+  return (
+    <Section title="Routes les plus lentes" id="slow-routes">
+      {routes.length === 0 ? (
+        <Note>Aucune route avec au moins {SLOW_MIN_REQUESTS} requêtes sur la période.</Note>
+      ) : (
+        <Table caption="Temps de réponse moyen des routes les plus lentes">
+          <thead>
+            <tr>
+              <th scope="col">Route</th>
+              <th scope="col" data-numeric>
+                Requêtes
+              </th>
+              <th scope="col" data-numeric>
+                Moyenne
+              </th>
+              {compared && (
+                <th scope="col" data-numeric>
+                  Période d'avant
+                </th>
+              )}
+              <th scope="col" data-numeric>
+                Max
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {routes.map((route) => (
+              <tr key={route.endpoint}>
+                <td>
+                  <code>{route.endpoint}</code>
+                </td>
+                <td data-numeric>{number(route.requests)}</td>
+                <td data-numeric>
+                  {route.slower ? (
+                    <StatusBadge tone="warn">{number(route.averageMillis)} ms</StatusBadge>
+                  ) : (
+                    `${number(route.averageMillis)} ms`
+                  )}
+                </td>
+                {compared && <td data-numeric>{route.previousMillis === null ? "—" : `${number(route.previousMillis)} ms`}</td>}
+                <td data-numeric>{number(route.maxMillis)} ms</td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      <Note>
+        Routes d'au moins {SLOW_MIN_REQUESTS} requêtes sur la période. En orange : moitié plus lente que sur la période d'avant (et 50 ms de
+        plus au moins).
+      </Note>
+    </Section>
+  );
+}
+
 /** How the backend's API is used and answers: requests per hour or day, per route, per kind of caller */
-export default function ApiPage() {
-  const [days, setDays] = usePeriod(7);
+export function ApiSections({ days }: { days: number }) {
   const usage = useApi<ApiUsage>(`/api/admin/stats/usage?days=${days}`);
+  // This period and the one before together, to compare the routes' times (the server keeps a year)
+  const compared = days * 2 <= MAX_DAYS;
+  const both = useApi<ApiUsage>(compared ? `/api/admin/stats/usage?days=${days * 2}` : null);
   const range = dayRange(days);
 
   return (
     <>
-      <PageTitle title="API">
-        Les requêtes de l'app au serveur : volume, erreurs, refus pour excès de requêtes (429) et temps de réponse, par route et par type
-        d'appelant.
-      </PageTitle>
-
       <Load resource={usage} label="l'utilisation de l'API">
         {(data) => {
           const total = sum(data.perHour.map((hour) => hour.requests));
@@ -37,7 +92,7 @@ export default function ApiPage() {
           const labels = hourly ? buckets.map((hour) => time(hour).slice(0, 5)) : range.map(shortDay);
           return (
             <>
-              <Section title="Sur la période" id="period" aside={<Period days={days} onChange={setDays} />}>
+              <Section title="API du serveur" id="api">
                 <Grid>
                   <Kpi
                     label="Requêtes"
@@ -75,7 +130,7 @@ export default function ApiPage() {
                 />
               </Section>
 
-              <Section title="Par type d'appelant" id="callers">
+              <Section title="Requêtes par type d'appelant" id="callers">
                 <BarChart
                   title="Requêtes par jour et par type d'appelant"
                   labels={range.map(shortDay)}
@@ -90,7 +145,7 @@ export default function ApiPage() {
                 <Note>« Sans jeton » : connexion, renouvellement de session, santé du serveur.</Note>
               </Section>
 
-              <Section title="Par route" id="endpoints">
+              <Section title="Requêtes par route" id="endpoints">
                 <Table caption="Requêtes par route">
                   <thead>
                     <tr>
@@ -133,8 +188,10 @@ export default function ApiPage() {
                     ))}
                   </tbody>
                 </Table>
-                <Note>Les 40 routes les plus demandées, comptées depuis la mise en place des statistiques d'usage.</Note>
+                <Note>Les 60 routes les plus demandées, comptées depuis la mise en place des statistiques d'usage.</Note>
               </Section>
+
+              <SlowRoutes routes={slowestRoutes(data.endpoints, both.data?.endpoints ?? null)} compared={compared} />
             </>
           );
         }}

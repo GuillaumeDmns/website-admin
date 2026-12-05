@@ -166,3 +166,183 @@
 .secret .actionButtons {
   justify-content: flex-start;
 }
+
+.settings {
+  display: grid;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.setting {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.setting h3 {
+  margin: 0;
+}
+
+.setting p {
+  margin: 0.3rem 0 0.6rem;
+}
+
+.settingHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.settingFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
+
+.settingFields .field input {
+  min-width: 0;
+}
+
+.wide {
+  flex: 1 1 20rem;
+}
+
+.field textarea {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.reset {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.reset:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.history {
+  margin-top: 1rem;
+}
+
+.history summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.history ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A single number: title and detail, the field, then the buttons on one row (stacked on a phone) */
+.setting[data-compact] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.25rem 1.25rem;
+  align-items: center;
+  padding-bottom: 0.9rem;
+}
+
+.setting[data-compact] .settingFields,
+.setting[data-compact] .actionButtons {
+  margin: 0;
+}
+
+.setting[data-compact] > p[role="status"] {
+  grid-column: 1 / -1;
+}
+
+.setting[data-compact] h3 {
+  font-size: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .setting[data-compact] {
+    grid-template-columns: auto 1fr;
+  }
+
+  .setting[data-compact] > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.unit {
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* An alert's mute: a discreet line of text buttons after it */
+.mute {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  align-items: baseline;
+  margin-left: 0.6rem;
+  font-size: 0.9em;
+}
+
+.mute details {
+  display: inline;
+}
+
+.mute summary {
+  display: inline;
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.muteChoices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-left: 0.6rem;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkButton:disabled {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+/* A confirmation asked inline, before a change that turns devices away */
+.confirm {
+  margin-top: 1rem;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--warn);
+}
+
+.confirm p {
+  margin-top: 0;
+}
