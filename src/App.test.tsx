@@ -429,6 +429,20 @@ describe("App", () => {
     expect(backend.requests.filter((request) => request.path === "/api/admin/actions/traffic")).toHaveLength(1);
   });
 
+  it("reloads the rail traces once confirmed", async () => {
+    const backend = standardBackend();
+    backend.on("POST", "/api/admin/actions/rail-traces", { body: { at: "2026-10-13T10:00:00Z", count: 676 } });
+    localStorage.setItem("admin.refreshToken", "stored");
+    renderApp("/admin");
+    await screen.findByRole("heading", { name: "Actions" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Recharger les tracés du réseau ferré" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer" }));
+
+    expect(await screen.findByText(/676 tronçons de tracés importés à 12:00:00/)).toBeTruthy();
+    expect(backend.requests.filter((request) => request.path === "/api/admin/actions/rail-traces")).toHaveLength(1);
+  });
+
   it("shows the server's journal of admin actions", async () => {
     standardBackend();
     localStorage.setItem("admin.refreshToken", "stored");
