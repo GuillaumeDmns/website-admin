@@ -237,6 +237,7 @@ describe("server logs", () => {
 describe("journal", () => {
   it("names the actions, settings included", () => {
     expect(actionLabel("logs-clear")).toBe("Effacer le journal du serveur");
+    expect(actionLabel("rail-traces")).toBe("Recharger les tracés du réseau ferré");
     expect(actionLabel("setting:apps.notice")).toBe("Réglage message des apps modifié");
     expect(actionLabel("setting-reset:quota.guest-share")).toBe("Réglage part des invités dans les quotas PRIM rendu à la configuration");
     expect(actionLabel("unknown")).toBe("unknown");
