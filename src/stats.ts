@@ -172,9 +172,6 @@ export function siteTone(site: SiteCheck): Tone {
   return "ok";
 }
 
-/** The GTFS import refuses to start under this much free disk (application.gtfs.min-free-disk-gb) */
-export const GTFS_MIN_FREE_DISK = 6 * 1024 ** 3;
-
 /** A metric per day (a day may come twice: its closed count and late members, added up) */
 export function metricPerDay(metrics: MetricCount[], metric: string, days: string[]): number[] {
   return days.map((day) => sum(metrics.filter((entry) => entry.metric === metric && entry.day === day).map((entry) => entry.count)));
