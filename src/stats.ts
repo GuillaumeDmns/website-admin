@@ -264,6 +264,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "gtfs-import": "Importer le GTFS",
   traffic: "Recharger l'info trafic",
   elevators: "Recharger l'état des ascenseurs",
+  "rail-traces": "Recharger les tracés du réseau ferré",
   "search-index": "Reconstruire l'index de recherche",
   "prim-circuits": "Rétablir les appels à PRIM",
   "sessions-cleanup": "Purger les sessions",
@@ -315,6 +316,7 @@ export const ALERT_PAGES: Record<AlertKind, string> = {
 /** The server's background tasks (TaskJournal), what they do and how often */
 export const TASKS: Record<string, { label: string; schedule: string }> = {
   "gtfs-watch": { label: "Surveillance du GTFS", schedule: "toutes les 15 min" },
+  "rail-traces": { label: "Tracés du réseau ferré (IDFM)", schedule: "3 min après le démarrage, puis toutes les 6 h" },
   "vehicles-network": { label: "Véhicules de tout le réseau", schedule: "chaque minute quand une ligne est suivie" },
   traffic: { label: "Info trafic", schedule: "au plus toutes les 3 min, quand on la demande" },
   elevators: { label: "Ascenseurs", schedule: "au plus chaque heure, quand on les demande" },

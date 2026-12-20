@@ -58,6 +58,17 @@ const actions: Action[] = [
     },
   },
   {
+    id: "rail-traces",
+    title: "Recharger les tracés du réseau ferré",
+    description:
+      "Importe tout de suite les tracés du réseau ferré d'IDFM (open data) et redessine d'après eux les lignes de métro, RER, train et tram de la carte (fait sinon quand IDFM publie une nouvelle version, vérifié toutes les 6 heures).",
+    cost: "1 téléchargement d'environ 1 Mo depuis l'open data d'IDFM et quelques secondes de calcul ; pas de quota PRIM. Refusé pendant un import GTFS.",
+    async run() {
+      const result = await post<ActionResult>("/api/admin/actions/rail-traces");
+      return `${number(result.count ?? 0)} tronçons de tracés importés à ${time(result.at)}.`;
+    },
+  },
+  {
     id: "search",
     title: "Reconstruire l'index de recherche",
     description:
