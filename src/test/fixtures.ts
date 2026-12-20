@@ -157,6 +157,7 @@ export const system = (): SystemInfo => ({
   memoryFree: 3 * 1024 ** 3,
   diskFree: 40 * 1024 ** 3,
   diskTotal: 100 * 1024 ** 3,
+  diskNeeded: 6 * 1024 ** 3,
 });
 
 export const sites = (): Sites => ({

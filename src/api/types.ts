@@ -152,6 +152,8 @@ export interface SystemInfo {
   memoryFree: number | null;
   diskFree: number;
   diskTotal: number;
+  /** A GTFS import doesn't start with less free */
+  diskNeeded: number;
 }
 
 export interface SiteCheck {

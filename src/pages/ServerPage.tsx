@@ -13,7 +13,6 @@ import {
   certificateTone,
   failuresPerDay,
   dayRange,
-  GTFS_MIN_FREE_DISK,
   logsPerHour,
   siteName,
   siteTone,
@@ -80,9 +79,9 @@ function Machine() {
                   label="Disque"
                   value={data.diskTotal - data.diskFree}
                   max={data.diskTotal}
-                  tone={data.diskFree < GTFS_MIN_FREE_DISK ? "bad" : undefined}
+                  tone={data.diskFree < data.diskNeeded ? "bad" : undefined}
                   text={`${bytes(data.diskFree)} libres sur ${bytes(data.diskTotal)}`}
-                  mark={data.diskTotal - GTFS_MIN_FREE_DISK}
+                  mark={data.diskTotal - data.diskNeeded}
                   markLabel="Au-delà, l'import GTFS est refusé (6 Go libres)"
                 />
               </div>
